@@ -5,7 +5,7 @@ One workflow that takes a product from its design system to a full app: Claude C
 ## Meet Atomica
 A 1:40 intro to the product (with sound).
 
-https://github.com/user-attachments/assets/9c5983ea-5297-472f-88c4-1dd1820ee239
+https://github.com/user-attachments/assets/d3198c54-9dfd-4271-8301-0a0492c3c076
 
 
 > **Live Storybook:** the design system runs in Storybook (the default Web reference's Storybook, folder in `references.json`). See [Storybook for the team](#storybook-for-the-team-run-it-on-your-machine) to run it in two commands.
