@@ -34,9 +34,11 @@ function figcliPath(root) {
 const figmaRunning = () => process.platform === "win32" ? /figma\.exe/i.test(sh("tasklist", ["/FI", "IMAGENAME eq Figma.exe", "/NH"], { timeout: 5000 }).out) : sh("pgrep", ["-x", "Figma"], { timeout: 5000 }).ok;
 
 // Desktop Bridge: the plugin connects to figma-console-mcp's websocket (ports 9223-9232) while a Claude session runs.
+// It usually connects over IPv6 ([::1]:9223), so the list must include IPv6: `netstat -p TCP` on Windows is IPv4 only.
+export const bridgeFromNetstat = (out) => String(out || "").split(/\r?\n/).some((l) => /ESTABLISHED/i.test(l) && /[:.](922[3-9]|923[0-2])\s/.test(l));
 function bridgeConnected() {
-  const out = process.platform === "win32" ? sh("netstat", ["-ano", "-p", "TCP"], { timeout: 8000 }).out : sh("sh", ["-c", "netstat -an 2>/dev/null || ss -tan"], { timeout: 8000 }).out;
-  return out.split(/\r?\n/).some((l) => /ESTABLISHED/i.test(l) && /[:.](922[3-9]|923[0-2])\s/.test(l));
+  const out = process.platform === "win32" ? sh("netstat", ["-ano"], { timeout: 8000 }).out : sh("sh", ["-c", "netstat -an 2>/dev/null || ss -tan"], { timeout: 8000 }).out;
+  return bridgeFromNetstat(out);
 }
 
 // Official: what `claude mcp list` says about Figma's server (about 20 s, so it is cached and refreshed in the background).

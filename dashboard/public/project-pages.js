@@ -1356,7 +1356,8 @@ Close and reopen Figma now?`)) {
     try { figmaToolsCache = await api("/api/figma-tools/default", { tool: key, project }); toast(`${name} is set for this project (status.json, logged in its CHANGELOG).`); onChange?.(); }
     catch (e) { showError(e); }
   } }, "Use for this project") : null;
-  dlg.replaceChildren(
+  // replaceChildren() writes a null child as the text "null": drop the parts this tool does not have.
+  dlg.replaceChildren(...[
     el("header", {}, el("h3", {}, name), tag ? el("span", { class: "rec" }, tag) : null,
       el("button", { class: "iconbtn sq", type: "button", "aria-label": "Close", onclick: () => dlg.close() }, icon("i-x"))),
     status,
@@ -1366,7 +1367,7 @@ Close and reopen Figma now?`)) {
       el("tbody", {}, FIGMA_COMPARE.map((r) => el("tr", {}, el("th", {}, r[0]), ...r.slice(1).map((v, i) => el("td", { class: i + 1 === col ? "on" : null }, v)))))),
     key === "figcli" ? el("p", { class: "muted small" }, "Connect patches the Figma version that runs so it opens a local debugging port (9222, no password, this computer only), frees the port if another program holds it, reopens Figma after you confirm and restarts the FigCli daemon. It runs only when you press it. Use Repair as administrator only when Connect says it could not write Figma's files.") : null,
     extra,
-    el("footer", {}, connect, setup, el("span", { style: "flex:1" }), useProject, useBtn));
+    el("footer", {}, connect, setup, el("span", { style: "flex:1" }), useProject, useBtn)].filter(Boolean));
   drawStatus();
   if (!dlg.open) dlg.showModal();
   dlg.onclose = () => onChange?.();
