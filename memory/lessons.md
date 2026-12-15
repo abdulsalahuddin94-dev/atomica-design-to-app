@@ -4,6 +4,9 @@ Every mistake Abdul reports or a check finds gets one entry here in the session 
 
 Teammates share their lessons through `/contribute` (`CONTRIBUTING.md`); an entry lands here only after Abdul accepts it, marked `(contributed by <login>)`.
 
+## Desktop Bridge showed "needs setup" while the plugin was connected (2026-12-15)
+1. **Connect on the Desktop Bridge said "needs setup" and the dialog showed a line "null", while the plugin said "Connected to 2 AI apps" (Abdul).** Cause: the dashboard looked for the plugin's websocket with `netstat -ano -p TCP`, which on Windows lists IPv4 only; the plugin connects to `[::1]:9223` (IPv6), so it was never seen. The "null" came from `dlg.replaceChildren(..., cond ? node : null, ...)`: DOM `append` / `replaceChildren` write a null child as the text "null" (the `el()` helper skips nulls, the DOM methods do not). Rule: a local connection check covers IPv4 and IPv6 (`localhost` is often `::1`), and is verified against the live state the user sees before it is called done; children passed straight to DOM methods are filtered with `.filter(Boolean)`. Check: `node --test tools/tests/figma_bridge_status.test.mjs`.
+
 ## Dashboard chat crashed with "Out of Memory" (2026-11-25)
 1. **The Sanad conversation tab crashed ("Aw, Snap! Out of Memory") and came back blank after Reload (Abdul).** Cause: the dashboard's small Markdown renderer (`markdown()` in `dashboard/public/app.js`) loops forever on a line that looks like a table row (`| a | b |`) with no separator row under it: the table branch skips it and the paragraph loop stops on it without moving on, so it pushed empty paragraphs until the tab ran out of memory. The session itself kept running in the server. Rule: every loop in a text parser moves at least one line per pass; a line no branch takes is plain text. Check: open a conversation whose replies have a lone table-like line (headless Chromium: the page loads and `performance.memory` stays small).
 
