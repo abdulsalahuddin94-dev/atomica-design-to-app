@@ -7,12 +7,65 @@
 <meta name="description" content="Local dashboard for the Atomica Studio workflow.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- Opening screen: inline so it paints before the stylesheets, fonts and first data arrive (app.js hides it). -->
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+#boot{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#F3F4F6;color:#121418;transition:opacity .3s ease,visibility .3s}
+#boot .boot-in{display:grid;justify-items:center;gap:22px}
+#boot .boot-mark{position:relative;width:44px;height:44px}
+#boot .boot-mark svg{position:absolute;inset:0;width:44px;height:44px;mix-blend-mode:multiply}
+#boot .bc{color:#00A3E0;animation:boot-c 1.6s cubic-bezier(.16,1,.3,1) infinite alternate}
+#boot .bm{color:#E0007A;animation:boot-m 1.6s cubic-bezier(.16,1,.3,1) infinite alternate}
+#boot .bk{color:#121418;opacity:.92}
+#boot .boot-bar{width:180px;height:4px;border-radius:2px;background:rgba(18,20,24,.14);overflow:hidden}
+#boot .boot-bar i{display:block;height:100%;width:0;border-radius:2px;background:#121418;transition:width .35s ease}
+#boot.done{opacity:0;visibility:hidden}
+@keyframes boot-c{from{transform:translate(-2px,1.5px)}to{transform:none}}
+@keyframes boot-m{from{transform:translate(2px,-1.5px)}to{transform:none}}
+:root[data-theme="dark"] #boot{background:#0C0E11;color:#ECEEF2}
+:root[data-theme="dark"] #boot .boot-mark svg{mix-blend-mode:screen}
+:root[data-theme="dark"] #boot .bc{color:#29C4FF}
+:root[data-theme="dark"] #boot .bm{color:#FF3FA4}
+:root[data-theme="dark"] #boot .bk{color:#ECEEF2}
+:root[data-theme="dark"] #boot .boot-bar{background:rgba(236,238,242,.16)}
+:root[data-theme="dark"] #boot .boot-bar i{background:#ECEEF2}
+@media (prefers-color-scheme: dark){
+:root:not([data-theme="light"]) #boot{background:#0C0E11;color:#ECEEF2}
+:root:not([data-theme="light"]) #boot .boot-mark svg{mix-blend-mode:screen}
+:root:not([data-theme="light"]) #boot .bc{color:#29C4FF}
+:root:not([data-theme="light"]) #boot .bm{color:#FF3FA4}
+:root:not([data-theme="light"]) #boot .bk{color:#ECEEF2}
+:root:not([data-theme="light"]) #boot .boot-bar{background:rgba(236,238,242,.16)}
+:root:not([data-theme="light"]) #boot .boot-bar i{background:#ECEEF2}}
+@media (prefers-reduced-motion: reduce){#boot .bc,#boot .bm{animation:none}#boot,#boot .boot-bar i{transition:none}}
+</style>
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="style-library.css">
 <link rel="stylesheet" href="project-pages.css">
 </head>
 <body>
+<div id="boot" role="progressbar" aria-label="Opening Atomica" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="boot-in">
+    <div class="boot-mark" aria-hidden="true">
+      <svg class="bc" viewBox="0 0 32 32"><circle cx="16" cy="16" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 1v8M16 23v8M1 16h8M23 16h8" stroke="currentColor" stroke-width="2"/></svg>
+      <svg class="bm" viewBox="0 0 32 32"><circle cx="16" cy="16" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 1v8M16 23v8M1 16h8M23 16h8" stroke="currentColor" stroke-width="2"/></svg>
+      <svg class="bk" viewBox="0 0 32 32"><circle cx="16" cy="16" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 1v8M16 23v8M1 16h8M23 16h8" stroke="currentColor" stroke-width="2"/></svg>
+    </div>
+    <div class="boot-bar"><i></i></div>
+  </div>
+</div>
+<script>
+// Opening screen progress: creeps toward 90% on its own, steps up as the page loads; app.js calls bootDone() when the first page has its data.
+(function(){var b=document.getElementById("boot"),bar=b.querySelector("i"),p=0,floor=0,t0=Date.now(),end=false;
+function set(v){p=Math.max(p,Math.min(v,100));bar.style.width=p+"%";b.setAttribute("aria-valuenow",Math.round(p))}
+var tick=setInterval(function(){set(Math.max(floor,p+(90-p)*.06))},120);
+window.bootStep=function(v){floor=Math.max(floor,v);set(v)};
+window.bootDone=function(){if(end)return;end=true;clearInterval(tick);set(100);setTimeout(function(){b.classList.add("done");setTimeout(function(){b.remove()},400)},Math.max(150,450-(Date.now()-t0)))};
+document.addEventListener("DOMContentLoaded",function(){bootStep(35)});
+addEventListener("load",function(){bootStep(60)});
+setTimeout(function(){window.bootDone()},8000);})();
+</script>
 <!-- Icons: Lucide (ISC license, lucide.dev), redrawn inline so the dashboard needs no package. -->
 <svg class="sprite" aria-hidden="true" focusable="false">
   <defs>

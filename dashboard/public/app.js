@@ -14,7 +14,17 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid.nodeType ? kid : String(kid));
   return n;
 };
+// Opening screen (index.html #boot): it closes once the requests the first page starts have answered.
+// Slow side checks (the Figma tools, about 4 s) fill in their own tiles afterwards, so they do not hold it.
+const boot = { counting: false, pending: 0, total: 0, slow: /^\/api\/(figma-tools|tools|updates)/ };
+const bootSettle = () => setTimeout(() => { if (!boot.pending) window.bootDone?.(); }, 60);
 const api = async (url, body, method) => {
+  if (!boot.counting || boot.slow.test(url)) return apiCall(url, body, method);
+  boot.pending++; boot.total++;
+  try { return await apiCall(url, body, method); }
+  finally { boot.pending--; window.bootStep?.(60 + 35 * (1 - boot.pending / boot.total)); bootSettle(); }
+};
+const apiCall = async (url, body, method) => {
   const r = await fetch(url, body === undefined && !method ? {} : { method: method || "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(data.error || r.statusText), { code: data.code, status: r.status });
@@ -1853,7 +1863,10 @@ refreshPerm();
 // The sidebar's Add to the workflow buttons live outside the page templates, so they are bound once.
 for (const b of document.querySelectorAll(".sidenav [data-add]")) b.addEventListener("click", () => openAdd(b.dataset.add));
 initRail();
-route();
+boot.counting = true;
+try { route(); } catch (e) { console.error(e); }
+boot.counting = false;
+bootSettle();
 checkUpdates(true);
 refreshAccount();
 
