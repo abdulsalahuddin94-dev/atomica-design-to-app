@@ -48,6 +48,7 @@
     "Material 3": "Google's design rules for Android apps.",
     "Apple HIG": "Apple's design rules for iPhone and iPad apps.",
     "Slot": "A space inside a part where you can put any content.",
-    "Instance": "A copy of a part placed on a screen; it updates when the part changes."
+    "Instance": "A copy of a part placed on a screen; it updates when the part changes.",
+    "Design direction": "The look and layout agreed on one key screen (from 2 to 3 options) before the other screens are built; every later screen follows it."
   }
 }
