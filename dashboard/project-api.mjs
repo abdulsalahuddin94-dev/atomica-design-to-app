@@ -192,16 +192,19 @@ export function pipeline(o) {
       todo("proto", "Live Prototype", "No prototype yet."), todo("review", "Review (Comments)", "Comments come from the live prototype."),
       todo("sync", "Sync", "Nothing to sync yet.")];
     if (!intake.done) steps[0].text = "Starts after the intake is approved.";
+    // Foundation started (tokens recorded, components not yet): the design system is in progress, not "not started".
+    if (o.ds.tokens) steps[0] = { key: "ds", title: "Design System", state: "doing", text: `In progress: ${o.ds.tokens} tokens, no components yet.` };
     return {
       steps,
       next: intake.done
-        ? { title: "Start the next phase", text: intake.next || "The next phase (Discover or Foundation) starts in the chat.", go: "chat", label: "Continue in chat" }
+        ? { title: o.ds.tokens ? "Continue the build" : "Start the next phase", text: intake.next || "The next phase (Discover or Foundation) starts in the chat.", go: "chat", label: "Continue in chat" }
         : { title: "Finish the intake", text: "Answer the intake questions in the chat; nothing is built before you approve the Intake Summary.", go: "chat", label: "Continue in chat" },
     };
   }
   const steps = [];
   steps.push(o.ds.components
     ? { key: "ds", title: "Design System", state: "done", text: `${o.ds.components} components, ${o.ds.tokens} tokens${o.ds.storybook ? ". Storybook built." : "."}` }
+    : o.ds.tokens ? { key: "ds", title: "Design System", state: "doing", text: `In progress: ${o.ds.tokens} tokens, no components yet.` }
     : { key: "ds", title: "Design System", state: "wait", text: "No components recorded yet." });
   steps.push(o.screens
     ? { key: "screens", title: "Screens (Figma)", state: "done", text: `${o.screens.count} screens, exported ${String(o.screens.exportedAt || "").slice(0, 10)}.` }

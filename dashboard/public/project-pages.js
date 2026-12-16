@@ -59,8 +59,8 @@ function hideProjectNav() {
   if (box) box.hidden = true;
 }
 
-const stateLabel = { done: "Done", wait: "Waiting on you", run: "Working…", prob: "Needs a look", todo: "Not started" };
-const stateDot = { done: null, wait: "bad", run: "run", prob: "wait", todo: "idle" };
+const stateLabel = { done: "Done", wait: "Waiting on you", run: "Working…", prob: "Needs a look", todo: "Not started", doing: "In progress" };
+const stateDot = { done: null, wait: "bad", run: "run", prob: "wait", todo: "idle", doing: "wait" };
 const fmtDate = (s) => (s ? String(s).slice(0, 16).replace("T", " ") : "not recorded");
 
 async function renderProjectPage(name, page) {
