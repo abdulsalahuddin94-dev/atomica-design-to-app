@@ -29,3 +29,12 @@ test("DS-only project with components is up to date", () => {
   const pl = pipeline({ ...base, scope: "ds", ds: { components: 12, tokens: 80 }, intake: { done: true, next: null } });
   assert.equal(pl.next.title, "Everything is up to date");
 });
+
+test("Foundation started (tokens, no components): Design System is in progress, not 'not started'", () => {
+  const pl = pipeline({ ...base, ds: { components: 0, tokens: 166 }, intake: { done: true, next: "Foundation step 6-7" } });
+  const ds = pl.steps.find((s) => s.key === "ds");
+  assert.equal(ds.state, "doing");
+  assert.match(ds.text, /166 tokens/);
+  assert.equal(pl.next.title, "Continue the build");
+  assert.equal(pl.next.text, "Foundation step 6-7");
+});
