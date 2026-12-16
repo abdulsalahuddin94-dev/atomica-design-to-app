@@ -1143,7 +1143,7 @@ async function drawConnect(main, p) {
     figmaCard.replaceChildren(
       el("header", {}, el("span", { class: `dot ${def.connected ? "good" : "bad"}` }), el("h2", {}, "Figma"), el("span", { class: `tag ${def.connected ? "res" : "open"}` }, def.connected ? "Connected" : "Needs setup")),
       el("p", { class: "small" }, `Default: ${figmaToolName(st.default)}. ${def.reason}`),
-      figmaToolRows(st, { project: p.name }),
+      figmaToolRows(st, { project: p.name, onUpdate: fillFigma }),
       el("p", { class: "muted small" }, "Click a tool for what it does, a comparison, Connect and setup."));
   };
   getFigmaTools().then(() => { fillFigma(); refreshFigmaToolsLater(fillFigma); }).catch(() => {});
@@ -1273,11 +1273,12 @@ function refreshFigmaToolsLater(redraw) {
   if (!figmaToolsCache?.tools?.official?.checking) return;
   getFigmaTools(true).then(redraw).catch(() => {});
 }
-function figmaToolRows(st, { project } = {}) {
+// onUpdate redraws the whole card (its header says Connected / Needs setup too); without it only the rows redraw.
+function figmaToolRows(st, { project, onUpdate } = {}) {
   const box = el("div", { class: "ftools", role: "list" });
   for (const [k, name, tag] of FIGMA_TOOLS) {
     const t = st.tools[k];
-    box.append(el("button", { type: "button", class: "ftool", role: "listitem", "data-tool": k, title: t.reason, onclick: (ev) => { ev.stopPropagation(); openFigmaTool(k, { project, onChange: () => box.replaceWith(figmaToolRows(figmaToolsCache, { project })) }); } },
+    box.append(el("button", { type: "button", class: "ftool", role: "listitem", "data-tool": k, title: t.reason, onclick: (ev) => { ev.stopPropagation(); openFigmaTool(k, { project, onChange: () => onUpdate ? onUpdate() : box.isConnected && box.replaceWith(figmaToolRows(figmaToolsCache, { project })) }); } },
       el("span", { class: `dot ${t.checking ? "wait" : t.connected ? "good" : "bad"}`, "aria-hidden": "true" }),
       el("span", { class: "n" }, name),
       tag ? el("span", { class: "rec" }, tag) : null,
@@ -1371,7 +1372,8 @@ Close and reopen Figma now?`)) {
   drawStatus();
   if (!dlg.open) dlg.showModal();
   dlg.onclose = () => onChange?.();
-  if (figmaToolsCache.tools.official.checking) refreshFigmaToolsLater(() => { if (dlg.open) drawStatus(); onChange?.(); });
+  // The popup and the card read the same state: check again on open, so neither shows an older answer.
+  getFigmaTools().then(() => { if (dlg.open) drawStatus(); onChange?.(); refreshFigmaToolsLater(() => { if (dlg.open) drawStatus(); onChange?.(); }); }).catch(() => {});
 }
 
 // The publish preflight as a list: what works, and for each problem its reason and the exact fix.

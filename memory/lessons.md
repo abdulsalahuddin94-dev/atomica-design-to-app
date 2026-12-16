@@ -4,6 +4,9 @@ Every mistake Abdul reports or a check finds gets one entry here in the session 
 
 Teammates share their lessons through `/contribute` (`CONTRIBUTING.md`); an entry lands here only after Abdul accepts it, marked `(contributed by <login>)`.
 
+## Figma tile said "Needs setup" while its popup said Connected (2026-12-16)
+1. **The FigCli popup showed "Connected: Figma answers on port 9222" but the Home Figma tile still read "FigCli · Needs setup" with red dots (Abdul).** Cause: after the popup checked again, its callback redrew only the three tool rows, never the card header (the Home tile's "FigCli · ..." line, the project Figma card's tag), and the rows box it replaced went stale after the first redraw. Rule: a popup that re-checks a status redraws every place that shows that status (pass the card's own draw function), and re-checks once on open so the popup and the card read the same answer. Check: in the dashboard, mark the tile stale, open the tool popup, and read the tile text and dots after the check.
+
 ## Desktop Bridge showed "needs setup" while the plugin was connected (2026-12-15)
 1. **Connect on the Desktop Bridge said "needs setup" and the dialog showed a line "null", while the plugin said "Connected to 2 AI apps" (Abdul).** Cause: the dashboard looked for the plugin's websocket with `netstat -ano -p TCP`, which on Windows lists IPv4 only; the plugin connects to `[::1]:9223` (IPv6), so it was never seen. The "null" came from `dlg.replaceChildren(..., cond ? node : null, ...)`: DOM `append` / `replaceChildren` write a null child as the text "null" (the `el()` helper skips nulls, the DOM methods do not). Rule: a local connection check covers IPv4 and IPv6 (`localhost` is often `::1`), and is verified against the live state the user sees before it is called done; children passed straight to DOM methods are filtered with `.filter(Boolean)`. Check: `node --test tools/tests/figma_bridge_status.test.mjs`.
 
