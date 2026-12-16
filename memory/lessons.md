@@ -4,6 +4,9 @@ Every mistake Abdul reports or a check finds gets one entry here in the session 
 
 Teammates share their lessons through `/contribute` (`CONTRIBUTING.md`); an entry lands here only after Abdul accepts it, marked `(contributed by <login>)`.
 
+## Plan page could not show Discover's IA and flows (2026-12-16)
+1. **Abdul asked where to see the sitemap and user flows; the Plan page put Sanad's IA under "Usability pre-check" and showed no flows.** Cause: the Plan page was built for the older Planning numbering (02 IA, 03 Flows); Discover later wrote `06-ia.md` and `07-flows/<flow>.md`, and Mermaid diagrams showed as code text. Rule: when a step starts writing files in a new place or format, the dashboard page that shows them is updated in the same change; diagrams in Planning files are Mermaid blocks, drawn on the Plan page. Check: `node --test tools/tests/plan_discover.test.mjs`.
+
 ## Figma tile said "Needs setup" while its popup said Connected (2026-12-16)
 1. **The FigCli popup showed "Connected: Figma answers on port 9222" but the Home Figma tile still read "FigCli · Needs setup" with red dots (Abdul).** Cause: after the popup checked again, its callback redrew only the three tool rows, never the card header (the Home tile's "FigCli · ..." line, the project Figma card's tag), and the rows box it replaced went stale after the first redraw. Rule: a popup that re-checks a status redraws every place that shows that status (pass the card's own draw function), and re-checks once on open so the popup and the card read the same answer. Check: in the dashboard, mark the tile stale, open the tool popup, and read the tile text and dots after the check.
 
