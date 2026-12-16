@@ -721,7 +721,7 @@ async function loadFigmaTally() {
     if (!dd.isConnected) return;
     const def = figmaToolsCache.tools[figmaToolsCache.default];
     dd.classList.add("ftile");
-    dd.replaceChildren(el("span", { class: "fnow" }, `${figmaToolName(figmaToolsCache.default)} · ${def.checking ? "checking" : def.connected ? "Connected" : "Needs setup"}`), figmaToolRows(figmaToolsCache));
+    dd.replaceChildren(el("span", { class: "fnow" }, `${figmaToolName(figmaToolsCache.default)} · ${def.checking ? "checking" : def.connected ? "Connected" : "Needs setup"}`), figmaToolRows(figmaToolsCache, { onUpdate: draw }));
     dd.parentElement.classList.toggle("off", !def.connected);
     dd.parentElement.title = def.reason;
   };
