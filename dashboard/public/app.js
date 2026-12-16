@@ -893,7 +893,10 @@ function showError(e) {
 
 // ---------- Chat ----------
 let knownModels = [];
-const modelName = (v) => knownModels.find((m) => m.value === v)?.name || v || "Default";
+// Opus is the recommended model (Abdul, 2026-12-16): new conversations start on it and the picker marks it.
+const RECOMMENDED_MODEL = "opus";
+const isRecommended = (m) => m.value === RECOMMENDED_MODEL || /^opus\b/i.test(m.name || "");
+const modelName = (v) => (v === RECOMMENDED_MODEL ? "Opus (Recommended)" : knownModels.find((m) => m.value === v)?.name || v || "Default");
 const fmtTime = (ms) => {
   const d = new Date(ms);
   const sameDay = d.toDateString() === new Date().toDateString();
@@ -1569,7 +1572,8 @@ function renderChat(id, mount) {
   // Another tool can take over meanwhile (the tool picked in Settings, or the picker).
   function limitCard(e) {
     const names = { codex: "Codex", gemini: "Gemini CLI" };
-    const geminiHere = e.fallback === "gemini" || state.geminiReady;
+    // Conversations run on Claude only (Abdul, 2026-12-16): no "Continue with Gemini here"; other tools keep their own window.
+    const geminiHere = false;
     const handoffTo = async (tool) => {
       try { const r = await api(`/api/sessions/${id}/handoff`, { tool }); add(el("div", { class: "sys" }, r.message)); } catch (err) { showError(err); }
     };
@@ -1607,9 +1611,7 @@ function renderChat(id, mount) {
       const r = await api("/api/tools");
       const gem = r.tools.find((t) => t.id === "gemini");
       state.geminiReady = !!gem?.installed;
-      if (!$("#agent-wrap")) return;
-      $("#agent-wrap").hidden = !state.geminiReady && state.agent !== "gemini";
-      $("#agent").onchange = () => switchAgent($("#agent").value);
+      // The Claude / Gemini picker was removed (Abdul, 2026-12-16): conversations run on Claude only.
     } catch {}
   }
 
@@ -1622,7 +1624,7 @@ function renderChat(id, mount) {
       if (!$("#model")) return;
       if (!r.models.length) { wrap.hidden = true; return; }
       knownModels = r.models;
-      pick.replaceChildren(...r.models.map((m) => el("option", { value: m.value, title: m.description || "" }, m.name || m.value)));
+      pick.replaceChildren(...r.models.map((m) => el("option", { value: m.value, title: m.description || "" }, `${m.name || m.value}${isRecommended(m) && !/recommended/i.test(m.name || "") ? " (Recommended)" : ""}`)));
       if (!r.models.some((m) => m.value === r.current)) pick.prepend(el("option", { value: r.current }, r.current ? modelName(r.current) : "Default"));
       pick.value = r.current;
       wrap.hidden = false;

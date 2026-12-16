@@ -298,8 +298,9 @@ function getSettings() {
     permissionMode: MODES.includes(saved.permissionMode) ? saved.permissionMode : "auto",
     fallbackTool: [...RUNNABLE, "ask"].includes(saved.fallbackTool) ? saved.fallbackTool : "ask",
     models: { ...(saved.models || {}) },
-    // The Claude model picked last in a conversation; new conversations start on it (empty = Claude Code's default).
-    claudeModel: typeof saved.claudeModel === "string" ? saved.claudeModel : "",
+    // The Claude model picked last in a conversation; new conversations start on it. Unset or empty = Opus, the
+    // recommended model (Abdul, 2026-12-16; the "opus" alias follows the newest Opus).
+    claudeModel: typeof saved.claudeModel === "string" && saved.claudeModel ? saved.claudeModel : "opus",
     // Keep the computer awake while the dashboard runs (see keepAwake below). Off unless the user turns it on.
     keepAwake: saved.keepAwake === true,
   };
