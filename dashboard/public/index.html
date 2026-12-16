@@ -219,7 +219,6 @@
       <button class="ghost inputs-btn" type="button" id="add-inputs" hidden><svg class="ic"><use href="#i-upload"/></svg>Add Inputs<small id="inputs-count"></small></button>
       <div id="side-actions" class="side-actions"></div>
       <div class="side-foot">
-        <button class="ghost" type="button" id="to-tool" title="Hand this conversation to Codex, Gemini or Antigravity"><svg class="ic"><use href="#i-swap"/></svg>Continue with another tool</button>
         <button class="ghost" type="button" id="to-terminal" title="Continue this conversation in a terminal"><svg class="ic"><use href="#i-terminal"/></svg>Open in Claude Code</button>
       </div>
     </aside>
@@ -331,25 +330,13 @@
   <main class="settings">
     <header class="settings-head">
       <h1>Settings</h1>
-      <p class="lead">The AI tools, accounts and services this workflow uses on this computer. Sign-ins happen in each tool's own window; nothing here stores a password or token.</p>
+      <p class="lead">Claude Code, the accounts and the services this workflow uses on this computer. Sign-ins happen in each tool's own window; nothing here stores a password or token.</p>
     </header>
 
     <section aria-labelledby="s-tools">
-      <div class="row-head"><h2 id="s-tools" class="section-title">AI tools</h2><button class="textbtn" type="button" id="s-refresh"><svg class="ic"><use href="#i-refresh"/></svg>Check again</button></div>
-      <p class="muted small">Claude Code runs inside this dashboard. The others open in their own window on the same folder, follow AGENTS.md and ask their own approvals.</p>
+      <div class="row-head"><h2 id="s-tools" class="section-title">Claude Code</h2><button class="textbtn" type="button" id="s-refresh"><svg class="ic"><use href="#i-refresh"/></svg>Check again</button></div>
+      <p class="muted small">Every conversation in this dashboard runs on Claude Code, with your sign-in, skills, hooks and memory.</p>
       <div id="s-tool-list" class="tool-grid"><p class="muted">Checking the tools on this computer…</p></div>
-    </section>
-
-    <section aria-labelledby="s-fallback" class="sheet setting-row">
-      <div>
-        <h2 id="s-fallback" class="row-title">When Claude hits its usage limit</h2>
-        <p class="muted small">The conversation is written to a handoff note, and the tool you pick continues from the same step. When Claude is back, it audits what the other tool did first.</p>
-      </div>
-      <select id="s-fallback-pick" aria-labelledby="s-fallback">
-        <option value="ask">Ask me each time</option>
-        <option value="codex">Continue with Codex</option>
-        <option value="gemini">Continue with Gemini CLI</option>
-      </select>
     </section>
 
     <section aria-labelledby="s-awake" class="sheet setting-row">
@@ -425,17 +412,6 @@
         <button value="cancel" class="ghost">Close</button>
         <button value="read" class="primary" id="inputs-read" hidden>Ask Claude to read them</button>
       </div>
-    </form>
-  </dialog>
-</template>
-
-<template id="tpl-toolpick">
-  <dialog class="ask" id="toolpick">
-    <form method="dialog" class="ask-form">
-      <h3>Continue with another tool</h3>
-      <p class="muted">This conversation is written to a handoff note, then the tool opens in its own window on the same folder and continues from there. Use it when Claude hits its limit, or to get a second opinion.</p>
-      <div id="toolpick-list" class="pick-list"></div>
-      <div class="ask-buttons"><button value="cancel" class="ghost">Cancel</button></div>
     </form>
   </dialog>
 </template>

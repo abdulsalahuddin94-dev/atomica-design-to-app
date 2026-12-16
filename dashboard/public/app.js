@@ -202,10 +202,8 @@ async function loadTools(fresh) {
   let data;
   try { data = await api(`/api/tools${fresh ? "?fresh=1" : ""}`); } catch (e) { list?.replaceChildren(el("p", { class: "muted" }, e.message)); return; }
   if (!$("#s-tool-list")) return;
-  const pick = $("#s-fallback-pick");
-  pick.value = data.settings.fallbackTool;
-  pick.onchange = () => api("/api/settings", { fallbackTool: pick.value }).catch(showError);
-  list.replaceChildren(...data.tools.map((t) => toolCard(t, data.settings)));
+  // Claude only (Abdul, 2026-12-16): other AI tools and the usage-limit tool choice are not shown.
+  list.replaceChildren(...data.tools.filter((t) => t.id === "claude").map((t) => toolCard(t, data.settings)));
 }
 
 async function loadAwake() {
@@ -307,29 +305,6 @@ function toast(text, action, ms = 6000) {
   document.body.append(t);
   setTimeout(() => t.remove(), ms);
   return t;
-}
-
-// Hands a conversation to another tool (writes the note, opens the tool in its own window).
-async function openToolPicker(sessionId, onDone) {
-  let dlg = $("#toolpick");
-  if (!dlg) { document.body.append($("#tpl-toolpick").content.cloneNode(true)); dlg = $("#toolpick"); }
-  const list = $("#toolpick-list");
-  list.replaceChildren(el("p", { class: "muted" }, "Checking which tools are installed…"));
-  dlg.showModal();
-  let data;
-  try { data = await api("/api/tools"); } catch (e) { list.replaceChildren(el("p", { class: "muted" }, e.message)); return; }
-  const usable = data.tools.filter((t) => t.id !== "claude" && t.installed && (t.run || t.app));
-  if (!usable.length) { list.replaceChildren(el("p", { class: "muted" }, "No other tool is installed. See Settings.")); return; }
-  // Gemini CLI answers inside this conversation (ACP); the others open in their own window with the handoff note.
-  list.replaceChildren(...usable.map((t) => el("button", { type: "button", class: "opt-btn" + (t.id === data.settings.fallbackTool ? " rec" : ""), onclick: async () => {
-    dlg.close();
-    try {
-      if (t.id === "gemini") await api(`/api/sessions/${sessionId}/agent`, { agent: "gemini" });
-      else { const r = await api(`/api/sessions/${sessionId}/handoff`, { tool: t.id }); onDone?.(r); }
-    } catch (e) { showError(e); }
-  } }, el("span", { class: "l" }, `${t.id === "gemini" ? "Gemini CLI, here in this conversation" : t.name}${t.id === data.settings.fallbackTool ? " (your choice in Settings)" : ""}`),
-    el("span", { class: "d" }, t.id === "gemini" ? "Answers in this window and asks before every edit or command. Switch back to Claude any time from the Tool menu."
-      : t.app ? "Opens the app on this folder; ask it to read the handoff note." : `Opens in its own window${data.settings.models?.[t.id] ? ` with ${data.settings.models[t.id]}` : ""}.`))));
 }
 
 // ---------- start a conversation ----------
@@ -786,7 +761,7 @@ async function loadInsights() {
   }
   const lastLimit = usage?.limits?.[0];
   if (lastLimit && Date.now() - lastLimit.at < day) {
-    items.push({ tone: "warn", icon: icon("i-alert"), title: "Claude reached its usage limit today", text: lastLimit.limit, action: "Fallback tool", run: () => { location.hash = "#/settings"; } });
+    items.push({ tone: "warn", icon: icon("i-alert"), title: "Claude reached its usage limit today", text: lastLimit.limit, action: "Usage", run: () => { location.hash = "#/settings"; } });
   }
   const yolo = (integ?.figma?.lines || []).find((l) => /yolo/i.test(l)) || "";
   if (integ && !/port 9222 open/i.test(yolo)) {
@@ -1295,7 +1270,7 @@ function renderChat(id, mount) {
     const who = state.agent === "gemini" ? "Gemini" : "Claude";
     if (state.busy && !state.pending.size) { typing = el("div", { class: "typing" + (state.agent === "gemini" ? " gemini" : ""), "aria-label": `${who} is working` }, el("i"), el("i"), el("i")); log.append(typing); }
     $("#stop").hidden = !state.busy;
-    $("#status-line").textContent = state.limit && state.agent !== "gemini" ? (state.limit.resetsAt ? `Claude is over its usage limit until ${fmtTime(state.limit.resetsAt)}. Messages you send now wait and go out then, or switch the tool to Gemini.` : "Claude is over its usage limit. Messages you send now wait until it is back.") :
+    $("#status-line").textContent = state.limit && state.agent !== "gemini" ? (state.limit.resetsAt ? `Claude is over its usage limit until ${fmtTime(state.limit.resetsAt)}. Messages you send now wait and go out then.` : "Claude is over its usage limit. Messages you send now wait until it is back.") :
       state.pending.size ? `${who} is waiting for your answer above.` : state.busy ? `${who} is working…` :
       state.agent === "gemini" ? "Gemini CLI answers in this conversation. It asks before every edit or command." :
       state.session?.ended ? "Ready. Your next message continues this same conversation." : "Ready.";
@@ -1597,25 +1572,16 @@ function renderChat(id, mount) {
   }
 
   // Claude's plan or rate limit ran out: the conversation waits here and continues by itself when the limit resets.
-  // Another tool can take over meanwhile (the tool picked in Settings, or the picker).
+  // Claude only (Abdul, 2026-12-16): no other tool takes over; messages wait and the conversation resumes itself.
   function limitCard(e) {
-    const names = { codex: "Codex", gemini: "Gemini CLI" };
-    // Conversations run on Claude only (Abdul, 2026-12-16): no "Continue with Gemini here"; other tools keep their own window.
-    const geminiHere = false;
-    const handoffTo = async (tool) => {
-      try { const r = await api(`/api/sessions/${id}/handoff`, { tool }); add(el("div", { class: "sys" }, r.message)); } catch (err) { showError(err); }
-    };
     const auto = el("input", { type: "checkbox", onchange: () => api(`/api/sessions/${id}/autoresume`, { on: auto.checked }).catch(showError) });
     auto.checked = e.autoResume !== false;
     return el("div", { class: "qcard perm limit" },
       el("h4", {}, e.resetsAt ? `Claude is back at ${fmtTime(e.resetsAt)}` : "Claude hit its usage limit"),
       el("p", { class: "note" }, e.message),
-      el("label", { class: "check" }, auto, el("span", {}, "Continue this conversation by itself when Claude is back. It reads what happened meanwhile (the CHANGELOG and any other tool's work) first.")),
+      el("label", { class: "check" }, auto, el("span", {}, "Continue this conversation by itself when Claude is back. It reads what happened meanwhile (the CHANGELOG) first.")),
       el("div", { class: "foot" },
-        el("button", { type: "button", class: "ghost", title: "If your limit was reset early", onclick: () => api(`/api/sessions/${id}/resume-now`, {}).catch(showError) }, icon("i-refresh"), "Try now"),
-        el("button", { type: "button", class: "ghost", onclick: () => openToolPicker(id, (r) => add(el("div", { class: "sys" }, r.message))) }, "Another tool"),
-        geminiHere ? el("button", { type: "button", class: "primary to-gemini", hidden: state.agent === "gemini", onclick: () => switchAgent("gemini") }, icon("i-swap"), "Continue with Gemini here")
-          : names[e.fallback] ? el("button", { type: "button", class: "primary", onclick: () => handoffTo(e.fallback) }, icon("i-swap"), `Continue with ${names[e.fallback]}`) : null));
+        el("button", { type: "button", class: "ghost", title: "If your limit was reset early", onclick: () => api(`/api/sessions/${id}/resume-now`, {}).catch(showError) }, icon("i-refresh"), "Try now")));
   }
 
   // Tool picker under the composer: Claude or Gemini CLI answer in this same conversation.
@@ -1727,7 +1693,6 @@ function renderChat(id, mount) {
     send(text);
   });
   $("#stop").addEventListener("click", () => api(`/api/sessions/${id}/stop`, {}).catch(showError));
-  $("#to-tool").addEventListener("click", () => openToolPicker(id, (r) => add(el("div", { class: "sys" }, r.message))));
   $("#to-terminal").addEventListener("click", async () => {
     try { const r = await api(`/api/sessions/${id}/terminal`, {}); add(el("div", { class: "sys" }, r.message)); }
     catch (e) { showError(e); }
