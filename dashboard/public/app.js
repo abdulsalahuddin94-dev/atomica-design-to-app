@@ -1012,7 +1012,7 @@ function renderChat(id, mount) {
   // The intake (and every later phase) puts a progress line in each question: the AskUserQuestion header or the first
   // line of a typed question ("Intake 2/11"). Once one is seen, the conversation shows as a wizard: a progress bar on
   // top and only the current step (Claude's question with its menu or input fields); "Show conversation" shows all.
-  const STEP_RE = /^[\s*_#>]*((?:Intake|Discover|Checkpoint|Foundation|Components|Screens|Live prototype|Backend|Handoff|Storybook|Quick task)\b[^\n*_]*?)\s*(?:(\d+)\s*\/\s*(\d+))?[\s*_]*$/i;
+  const STEP_RE = /^[\s*_#>]*((?:Intake|Discover|Checkpoint|Foundation|Components|Screens|Direction|Live prototype|Backend|Handoff|Storybook|Quick task)\b[^\n*_]*?)\s*(?:(\d+)\s*\/\s*(\d+))?[\s*_]*$/i;
   const parseStep = (line) => {
     // the last progress line in the text: a reply can start with notes and end with the question
     const m = String(line || "").split("\n").map((l) => l.match(STEP_RE)).filter(Boolean).pop();
@@ -1029,7 +1029,7 @@ function renderChat(id, mount) {
     if (n.startsWith("discover")) return "discover";
     if (/^checkpoint\s*1/.test(n) || n.startsWith("foundation")) return "foundation";
     if (/^checkpoint\s*2/.test(n) || n.startsWith("components")) return "components";
-    if (/^checkpoint\s*3/.test(n) || n.startsWith("screens")) return "screens";
+    if (/^checkpoint\s*3/.test(n) || n.startsWith("screens") || n.startsWith("direction")) return "screens";
     if (/^checkpoint\s*4/.test(n) || n.startsWith("live prototype")) return "proto";
     if (n.startsWith("backend")) return "backend";
     if (n.startsWith("handoff")) return "handoff";
