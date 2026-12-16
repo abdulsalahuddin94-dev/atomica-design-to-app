@@ -74,7 +74,7 @@ Claude does not just list findings: it draws conclusions, recommends one option 
 
 ## 17.7 D7 User flows -> `Planning/07-flows/<flow>.md` ✋ Flows checkpoint
 
-- One file per flow in the flow map format of `steps/plan-user-flows.md` (7e.0): overview, screen map, decision points, not designed now, Figma placement. Load that file for the format.
+- One file per flow in the flow map format of `steps/plan-user-flows.md` (7e.0): overview, screen map, decision points, flow diagram (a Mermaid flowchart, drawn on the dashboard's Plan page with the sitemap), not designed now, Figma placement. Load that file for the format.
 - The state matrix lists 9 states per screen: default, loading, empty, error, partial (some data), offline, no permission, first use, long content and RTL. A state that cannot happen is written "n/a" with the reason.
 - Checks before showing: the usability pre-check of 7e.0 (Nielsen 3, 4, 5, 9), the dark pattern check (no confirmshaming, hidden costs, forced continuity, pre-ticked consent, fake urgency, roach-motel cancellation), and each flow cites the decision IDs it comes from.
 - Each flow gets 1 to 3 success measures (goal -> signal -> metric), each with a **guardrail**: the user-side measure that must not get worse while the goal improves (faster sign-up, but support tickets about it must not rise), and one usability task for the prototype later.

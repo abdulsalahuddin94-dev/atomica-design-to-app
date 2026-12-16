@@ -35,6 +35,7 @@ Feature or task, who does it, platform (from the Brief), where the user starts, 
    | Empty | No data yet | Empty state | Primary CTA |
 
 4. **Decision points**: `Decision: <name>` with where each branch goes (`yes -> 4`, `no -> 6`).
+4b. **Flow diagram** (Abdul, 2026-12-16): a ```mermaid `flowchart` block of the screen map and the decision points (screens as boxes with their numbers, decisions as diamonds, failure exits as their own nodes). The dashboard's Plan page draws it, with Save as SVG for slides.
 5. **Not designed now**: what is explicitly out of scope, so it does not creep in.
 6. **Figma placement**: which Design file page each screen goes on (our file structure, not a new one) and the frame names (`<Flow> / <Screen> / <State>`).
 

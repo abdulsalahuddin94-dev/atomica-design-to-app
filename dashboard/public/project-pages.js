@@ -1231,6 +1231,7 @@ async function drawPlan(main, p) {
           if (t) start({ prompt: PLAN_PROMPTS.change(p.name, d.name, t), project: p.name, title: `Plan: ${d.name}` }).catch(showError);
         } }, icon("i-message"), "Ask for changes"),
         el("button", { class: "ghost sm", type: "button", onclick: async () => { toast((await copyText(d.path)) ? `Copied: ${d.path}` : d.path); } }, icon("i-copy"), "Copy file path"))].filter(Boolean));
+    drawDiagrams(doc);
   }
 
   drawList();

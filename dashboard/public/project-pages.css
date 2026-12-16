@@ -451,3 +451,7 @@ body.rail.focus .shell{grid-template-columns:minmax(0,1fr)}
 @media (hover:none){.ws-hacts{opacity:1}}
 .ws-hist[hidden],.ws-chat[hidden]{display:none}
 .ws-viewbar .sm{white-space:nowrap}
+/* Plan page diagrams (Site map, user flows from ```mermaid blocks) */
+.plan-doc .diagram-wrap{display:grid;gap:6px;justify-items:start;margin:6px 0}
+.plan-doc .diagram{margin:0;padding:14px;border:1px solid var(--rule);border-radius:var(--r);background:var(--sheet);overflow:auto;max-width:100%;width:100%}
+.plan-doc .diagram svg{max-width:none;display:block}

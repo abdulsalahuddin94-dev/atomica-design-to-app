@@ -53,6 +53,33 @@ function inline(s) {
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
 }
+// Draws the ```mermaid blocks markdown() left in a container (Plan page: Site map, user flows) and adds Save as SVG
+// under each, for slides. Mermaid loads from the CDN on first use; offline the block stays readable text.
+let mermaidLib = null;
+async function drawDiagrams(root) {
+  const blocks = [...root.querySelectorAll("pre.mermaid:not([data-done])")];
+  if (!blocks.length) return;
+  try {
+    mermaidLib ||= import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs").then((m) => m.default);
+    const mermaid = await mermaidLib;
+    const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+    mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "default", securityLevel: "strict", flowchart: { htmlLabels: false } });
+    for (const [n, pre] of blocks.entries()) {
+      pre.dataset.done = "1";
+      const { svg } = await mermaid.render(`diagram-${Date.now()}-${n}`, pre.textContent);
+      const fig = el("figure", { class: "diagram", dir: "ltr", html: svg });
+      // Real size (mermaid sets width 100%, which shrinks a wide sitemap to unreadable text); the frame scrolls.
+      const s = fig.querySelector("svg"), vb = s?.viewBox?.baseVal;
+      if (vb && vb.width) { s.setAttribute("width", Math.round(vb.width)); s.setAttribute("height", Math.round(vb.height)); s.style.maxWidth = "none"; }
+      const save = el("button", { class: "ghost sm", type: "button", onclick: () => {
+        const a = el("a", { href: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), download: `${(root.querySelector("h3")?.textContent || "diagram").replace(/[^\w-]+/g, "-")}-${n + 1}.svg` });
+        a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } }, "Save as SVG");
+      pre.replaceWith(el("div", { class: "diagram-wrap" }, fig, save));
+    }
+  } catch (e) { console.warn("diagram not drawn:", e); }
+}
+
 function markdown(src) {
   const lines = String(src).replace(/\r/g, "").split("\n");
   const out = [];
@@ -63,8 +90,9 @@ function markdown(src) {
       const buf = [];
       i++;
       while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      // A ```mermaid block (Site map, user flows) is drawn as a diagram by drawDiagrams(); offline it stays as text.
+      out.push(/^```\s*mermaid\b/i.test(line) ? `<pre class="mermaid">${esc(buf.join("\n"))}</pre>` : `<pre><code>${esc(buf.join("\n"))}</code></pre>`);
       i++;
-      out.push(`<pre><code>${esc(buf.join("\n"))}</code></pre>`);
       continue;
     }
     if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] || "")) {

@@ -661,18 +661,32 @@ function frontMatter(text) {
   if (m) for (const l of m[1].split(/\r?\n/)) { const kv = l.match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/); if (kv) front[kv[1]] = kv[2].replace(/^["']|["']$/g, ""); }
   return { front, body: m ? text.slice(m[0].length) : text };
 }
-function planState(dir) {
+// Discover (steps/discover.md 17.6-17.7) writes the IA as Planning/06-ia.md and one file per flow in Planning/07-flows/;
+// they show under the Information architecture and Flows steps (not under 06 Usability pre-check).
+const DISCOVER_IA = /^06-ia\.md$/i;
+const FLOWS_DIR = "07-flows";
+// Status from the front matter, else from a "Status: ..." line (Discover files): approved / done, or ready for review.
+function docStatus(front, body) {
+  if (front.status) return front.status;
+  const s = ((body.match(/^Status:\s*(.+)$/im) || [])[1] || "").toLowerCase();
+  return /approved|done/.test(s) ? "done" : /ready for review|waiting/.test(s) ? "waiting" : "draft";
+}
+export function planState(dir) {
   const pdir = path.join(dir, "Planning");
   let files = [];
   try { files = fs.readdirSync(pdir).filter((f) => /^\d\d-.*\.md$/i.test(f)).sort(); } catch {}
+  let flows = [];
+  try { flows = fs.readdirSync(path.join(pdir, FLOWS_DIR)).filter((f) => /\.md$/i.test(f)).sort().map((f) => `${FLOWS_DIR}/${f}`); } catch {}
   const inputs = {};
   for (const k of ["Brand", "Inspiration", "Screens", "Research"]) { try { inputs[k] = fs.readdirSync(path.join(dir, "Inputs", k)).filter((f) => !f.startsWith(".")).length; } catch { inputs[k] = 0; } }
   try { inputs.Other = fs.readdirSync(path.join(dir, "Inputs"), { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith(".")).length; } catch { inputs.Other = 0; }
   const steps = PLAN_STEPS.map(([no, title, hint, checkpoint]) => {
-    const mine = files.filter((f) => f.startsWith(no + "-"));
+    let mine = files.filter((f) => f.startsWith(no + "-") && !(no === "06" && DISCOVER_IA.test(f)));
+    if (no === "02") mine = mine.concat(files.filter((f) => DISCOVER_IA.test(f)));
+    if (no === "03") mine = mine.concat(flows);
     const docs = mine.map((f) => {
       const { front, body } = frontMatter(readText(path.join(pdir, f)));
-      return { file: f, title: front.title || (body.match(/^#\s+(.+)$/m) || [])[1] || f, status: front.status || "draft", approved: front.approved || null };
+      return { file: f, title: front.title || (body.match(/^#\s+(.+)$/m) || [])[1] || f, status: docStatus(front, body), approved: front.approved || null };
     });
     const status = !docs.length ? "todo" : docs.every((d) => d.approved || d.status === "done") ? "done" : docs.some((d) => d.status === "waiting") ? "waiting" : "draft";
     return { no, title, hint, checkpoint, docs, status };
@@ -680,10 +694,13 @@ function planState(dir) {
   const next = steps.find((x) => x.status !== "done");
   return { exists: files.length > 0, folder: "Planning/", inputs, steps, next: next ? next.no : null };
 }
-function planFile(dir, f) {
-  const name = path.basename(String(f || ""));
-  if (!/^\d\d-[\w .-]+\.md$/i.test(name)) return null;
-  const file = path.join(dir, "Planning", name);
+export function planFile(dir, f) {
+  const raw = String(f || "").replace(/\\/g, "/");
+  const sub = raw.startsWith(FLOWS_DIR + "/") ? FLOWS_DIR : "";
+  const base = path.basename(raw);
+  if (sub ? !/^[\w .-]+\.md$/i.test(base) : !/^\d\d-[\w .-]+\.md$/i.test(base)) return null;
+  const name = sub ? `${sub}/${base}` : base;
+  const file = path.join(dir, "Planning", ...(sub ? [sub, base] : [base]));
   if (!fs.existsSync(file)) return null;
   return { file, name, ...frontMatter(readText(file)) };
 }
