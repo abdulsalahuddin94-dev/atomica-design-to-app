@@ -84,6 +84,7 @@ Claude does not just list findings: it draws conclusions, recommends one option 
 
 - The approved flows are the screen list: 7e step 1 (gap table) reads `Planning/07-flows/` instead of re-mapping them, and 7e.0 is skipped for those flows. Screen specs (7f) list their states from the matrix and cite the decision IDs.
 - Vibe code / Code first: the prototype builder reads `07-flows/` for routes and `06-ia.md` for navigation and names.
+- **Diagrams edited on the canvas (Abdul, 2026-12-23):** the dashboard's Plan page has **Edit on canvas** under each flowchart in `06-ia.md` and `07-flows/`. Save writes the user's diagram back into that ```mermaid block (card positions go to `Planning/.canvas/`, never into the .md). When the user then asks to update the file, keep the saved diagram exactly as it is and bring the rest in line: the screen lists, the state matrix, the other flows and screen specs that name those screens; set the file back to ready for review. Keep every diagram a Mermaid `flowchart` (nodes, edges, subgraphs) so the canvas can edit it; an id stays the same when only the label changes.
 - Handoff: `Project_Brief.md` (Checkpoints `Discover: Approved <date>` only after the user's answer, `Next step:`), a `CHANGELOG.md` entry with `Phase: Discover` and the `session_cost.py` lines, `status.json > discover.checkpoints`. Then tell the user the phase is done and the next session starts Foundation (or the code).
 
 ## 17.8b Reopening a decision (2026-11-24, idea from ghaida/intent)

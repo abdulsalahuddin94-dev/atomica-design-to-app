@@ -756,6 +756,47 @@ export function researchFile(dir, f) {
   return { name: base, body: readText(file), path: `My Projects/${path.basename(dir)}/Research/${base}` };
 }
 
+// ---------- Canvas: edit a Planning diagram (IA sitemap, user flows) as cards and arrows ----------
+// The .md file stays the source: Save replaces only that ```mermaid block, and only when the file is unchanged since
+// the canvas read it (hash), so an edit Claude made meanwhile is never overwritten. Card positions live beside it in
+// Planning/.canvas/<file>.json, so the .md holds no layout noise.
+const MERMAID_BLOCK = /^```[ \t]*mermaid[^\n]*\n([\s\S]*?)^```[ \t]*$/gm;
+const textHash = (t) => crypto.createHash("sha1").update(t).digest("hex").slice(0, 16);
+const canvasSidecar = (dir, name) => path.join(dir, "Planning", ".canvas", `${name.replace(/[\\/]/g, "__")}.json`);
+export function planCanvas(dir, f) {
+  const doc = planFile(dir, f);
+  if (!doc) return null;
+  const raw = readText(doc.file);
+  const blocks = [...raw.matchAll(MERMAID_BLOCK)].map((m) => m[1].replace(/\s+$/, ""));
+  let layout = {};
+  try { layout = JSON.parse(fs.readFileSync(canvasSidecar(dir, doc.name), "utf8")); } catch {}
+  return { name: doc.name, hash: textHash(raw), blocks, layout };
+}
+export function savePlanCanvas(dir, { file, block, mermaid, positions, hash }) {
+  const doc = planFile(dir, file);
+  if (!doc) return { status: 404, error: "no such planning file" };
+  const raw = readText(doc.file);
+  if (hash && hash !== textHash(raw)) return { status: 409, error: "The file changed since the canvas opened it. Reload to see the new version." };
+  let n = -1, found = false;
+  const next = raw.replace(MERMAID_BLOCK, (all, body) => {
+    if (++n !== Number(block)) return all;
+    found = true;
+    const open = all.slice(0, all.indexOf("\n") + 1);
+    return `${open}${String(mermaid).replace(/\r/g, "").replace(/\s+$/, "")}\n\`\`\``;
+  });
+  if (!found) return { status: 404, error: "That diagram is no longer in the file." };
+  if (next !== raw) fs.writeFileSync(doc.file, next);
+  if (positions && typeof positions === "object") {
+    const side = canvasSidecar(dir, doc.name);
+    let layout = {};
+    try { layout = JSON.parse(fs.readFileSync(side, "utf8")); } catch {}
+    layout[String(block)] = positions;
+    fs.mkdirSync(path.dirname(side), { recursive: true });
+    fs.writeFileSync(side, JSON.stringify(layout, null, 1));
+  }
+  return { status: 200, hash: textHash(next) };
+}
+
 const MIME = { ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif" };
 
 // ---------- Backend (stage 8): the app's own Supabase project, set up with the 5-step wizard ----------
@@ -1153,6 +1194,17 @@ export async function handleProjectApi(req, res, url, { send, projectDir, readBo
     const doc = planFile(dir, url.searchParams.get("f"));
     if (!doc) { send(res, 404, { error: "no such planning file" }); return true; }
     send(res, 200, { name: doc.name, front: doc.front, body: doc.body, path: `My Projects/${path.basename(dir)}/Planning/${doc.name}` });
+    return true;
+  }
+  if (req.method === "GET" && m[2] === "plan-canvas") {
+    const c = planCanvas(dir, url.searchParams.get("f"));
+    if (!c) { send(res, 404, { error: "no such planning file" }); return true; }
+    send(res, 200, url.searchParams.get("hashOnly") ? { hash: c.hash } : c);
+    return true;
+  }
+  if (req.method === "POST" && m[2] === "plan/canvas") {
+    const r = savePlanCanvas(dir, await readBody(req));
+    send(res, r.status, r.status === 200 ? { hash: r.hash } : { error: r.error });
     return true;
   }
   if (req.method === "POST" && m[2] === "plan/approve") {

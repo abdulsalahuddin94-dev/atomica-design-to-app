@@ -66,7 +66,8 @@ function inline(s) {
 // Draws the ```mermaid blocks markdown() left in a container (Plan page: Site map, user flows) and adds Save as SVG
 // under each, for slides. Mermaid loads from the CDN on first use; offline the block stays readable text.
 let mermaidLib = null;
-async function drawDiagrams(root) {
+// onEdit(n): the Plan page adds "Edit on canvas" under each flowchart (flow-canvas.js), n = its block number in the file.
+async function drawDiagrams(root, { onEdit } = {}) {
   const blocks = [...root.querySelectorAll("pre.mermaid:not([data-done])")];
   if (!blocks.length) return;
   try {
@@ -76,7 +77,8 @@ async function drawDiagrams(root) {
     mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "default", securityLevel: "strict", flowchart: { htmlLabels: false } });
     for (const [n, pre] of blocks.entries()) {
       pre.dataset.done = "1";
-      const { svg } = await mermaid.render(`diagram-${Date.now()}-${n}`, pre.textContent);
+      const src = pre.textContent;
+      const { svg } = await mermaid.render(`diagram-${Date.now()}-${n}`, src);
       const fig = el("figure", { class: "diagram", dir: "ltr", html: svg });
       // Real size (mermaid sets width 100%, which shrinks a wide sitemap to unreadable text); the frame scrolls.
       const s = fig.querySelector("svg"), vb = s?.viewBox?.baseVal;
@@ -85,7 +87,9 @@ async function drawDiagrams(root) {
         const a = el("a", { href: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), download: `${(root.querySelector("h3")?.textContent || "diagram").replace(/[^\w-]+/g, "-")}-${n + 1}.svg` });
         a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       } }, "Save as SVG");
-      pre.replaceWith(el("div", { class: "diagram-wrap" }, fig, save));
+      const editable = onEdit && /^\s*(flowchart|graph)\b/i.test(src);
+      pre.replaceWith(el("div", { class: "diagram-wrap" }, fig, el("div", { class: "diagram-actions" },
+        editable ? el("button", { class: "primary sm", type: "button", onclick: () => onEdit(n) }, "Edit on canvas") : null, save)));
     }
   } catch (e) { console.warn("diagram not drawn:", e); }
 }
@@ -329,7 +333,8 @@ async function start(body) {
   location.hash = `#/chat/${s.id}`;
 }
 
-function askText({ title, help, okLabel = "Start", placeholder = "" }) {
+// value: the text to start from (rename); allowEmpty: OK with an empty box returns "" instead of null (clear a label).
+function askText({ title, help, okLabel = "Start", placeholder = "", value = "", allowEmpty = false }) {
   return new Promise((resolve) => {
     let dlg = $("#ask");
     if (!dlg) { document.body.append($("#tpl-dialog").content.cloneNode(true)); dlg = $("#ask"); }
@@ -337,9 +342,10 @@ function askText({ title, help, okLabel = "Start", placeholder = "" }) {
     $("#ask-help").textContent = help || "";
     $("#ask-ok").textContent = okLabel;
     const input = $("#ask-input");
-    input.value = "";
+    input.value = value;
     input.placeholder = placeholder;
-    dlg.onclose = () => resolve(dlg.returnValue === "ok" && input.value.trim() ? input.value.trim() : null);
+    dlg.returnValue = "";
+    dlg.onclose = () => resolve(dlg.returnValue === "ok" && (input.value.trim() || allowEmpty) ? input.value.trim() : null);
     dlg.showModal();
     input.focus();
   });
