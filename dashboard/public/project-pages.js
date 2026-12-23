@@ -77,6 +77,7 @@ async function renderProjectPage(name, page) {
   const main = el("main", { class: "project" });
   app.replaceChildren(main);
   editorBanner(main, p); // who is editing, on every project page (shared projects only)
+  liveBanner(main, p); // a conversation on this project still running: Working / Needs your answer, with Open
   if (page === "pipeline") return drawPipeline(main, p, o, data?.pipeline);
   if (page === "review") return drawReview(main, p, o);
   if (page === "sync") return drawSync(main, p);
@@ -1680,6 +1681,15 @@ async function drawStorybook(main, p) {
 // ---------- GitHub: one repo per project (tools/project_repo.cjs) ----------
 // Who is editing (a banner on every project page), the repo and its live links, the files a second designer would miss,
 // what this computer needs, and edit access. Project repos are always public; keys never go in (the guard blocks them).
+async function liveBanner(main, p) {
+  await fetchLive();
+  const s = liveByProject[p.name];
+  if (!s || !main.isConnected) return;
+  const text = s.waiting ? "Claude is waiting for your answer in a conversation on this project." : s.busy ? "Claude is working on this project in a conversation." : "A conversation on this project is open.";
+  main.prepend(el("div", { class: `live-banner ${s.waiting ? "wait" : s.busy ? "run" : "idle"}`, role: "status" },
+    el("span", { class: "pulse" }), el("span", { class: "t" }, el("b", {}, text), s.title ? el("small", { class: "muted", dir: "auto" }, ` ${s.title}`) : null),
+    el("button", { type: "button", class: "primary sm", onclick: () => { location.hash = `#/chat/${s.id}`; } }, "Open the conversation", icon("i-right"))));
+}
 async function editorBanner(main, p) {
   const enc = encodeURIComponent(p.name);
   let e;

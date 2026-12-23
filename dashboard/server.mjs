@@ -1218,7 +1218,7 @@ function runInTerminal(cmd) {
 }
 
 function sessionSummary(s) {
-  return { id: s.id, project: s.project, title: s.title, preview: s.preview || "", started: s.started, busy: s.busy, ended: s.ended, live: true, claudeSessionId: s.claudeSessionId,
+  return { id: s.id, project: s.project, title: s.title, preview: s.preview || "", started: s.started, busy: s.busy, ended: s.ended, live: true, waiting: s.pending.size > 0, claudeSessionId: s.claudeSessionId,
     model: s.model || "", limit: s.limit, held: s.held.length, autoResume: s.autoResume, agent: s.agent };
 }
 

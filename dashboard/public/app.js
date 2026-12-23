@@ -519,7 +519,44 @@ async function renderHome() {
 
 async function fetchProjects() {
   ({ projects } = await api("/api/projects"));
+  await fetchLive();
   return projects;
+}
+// Conversations still running per project, so a card shows "Working" after you go Back from a chat (the conversation
+// keeps running on this computer; Back only stops watching it).
+let liveByProject = {};
+async function fetchLive() {
+  try {
+    const { live } = await api("/api/sessions");
+    liveByProject = {};
+    for (const s of live) if (s.project && !s.ended) {
+      const cur = liveByProject[s.project];
+      const rank = (x) => (x.waiting ? 3 : x.busy ? 2 : 1);
+      if (!cur || rank(s) > rank(cur)) liveByProject[s.project] = s;
+    }
+  } catch {}
+  return liveByProject;
+}
+// The badge for a card, the table and the project pages: Working / Needs your answer / Conversation open.
+function liveBadge(name, { button = false } = {}) {
+  const s = liveByProject[name];
+  if (!s) return null;
+  const [cls, text] = s.waiting ? ["wait", "Needs your answer"] : s.busy ? ["run", "Working"] : ["idle", "Conversation open"];
+  const go = () => { location.hash = `#/chat/${s.id}`; };
+  return button
+    ? el("button", { type: "button", class: `live-badge ${cls}`, title: s.title || "Open the conversation", onclick: (e) => { e.stopPropagation(); go(); } }, el("span", { class: "pulse" }), text, icon("i-right"))
+    : el("span", { class: `live-badge ${cls}`, title: s.title || "" }, el("span", { class: "pulse" }), text);
+}
+// While the Projects page is open, the badges follow the conversations (every 5 s, only when something changed).
+let liveTimer = null;
+function watchLive() {
+  clearInterval(liveTimer);
+  liveTimer = setInterval(async () => {
+    if (!$("#project-list")) { clearInterval(liveTimer); return; }
+    const before = JSON.stringify(liveByProject);
+    await fetchLive();
+    if (JSON.stringify(liveByProject) !== before) drawProjects();
+  }, 5000);
 }
 
 // ---------- Projects ----------
@@ -531,6 +568,7 @@ function renderProjects() {
   app.replaceChildren($("#tpl-projects").content.cloneNode(true));
   $("#refresh").addEventListener("click", () => { loadProjects(); checkUpdates(true); });
   $("#add-project").addEventListener("click", () => openProjectForm());
+  watchLive();
   $("#open-github").addEventListener("click", () => openFromGitHub());
   for (const b of app.querySelectorAll("[data-view]")) {
     b.setAttribute("aria-pressed", String(b.dataset.view === projectView));
@@ -829,7 +867,7 @@ function drawProjects() {
       el("tbody", {}, projects.map((p) => {
         const at = stageIndex(p);
         return el("tr", {},
-          el("th", { scope: "row" }, el("div", { class: "name-cell" }, el("button", { type: "button", class: "link strong", onclick: () => openProject(p) }, p.title), p.team ? el("span", { class: "tag team" }, "Team") : null, p.unsynced ? el("span", { class: "chip warn" }, `${p.unsynced} not in Storybook`) : null)),
+          el("th", { scope: "row" }, el("div", { class: "name-cell" }, el("button", { type: "button", class: "link strong", onclick: () => openProject(p) }, p.title), p.team ? el("span", { class: "tag team" }, "Team") : null, liveBadge(p.name, { button: true }), p.unsynced ? el("span", { class: "chip warn" }, `${p.unsynced} not in Storybook`) : null)),
           el("td", { class: "mono" }, p.platform || "–"),
           el("td", {}, at >= 0 ? el("span", { class: "stage-pill" }, el("i", { style: `--at:${(at + 1) / STAGES.length}` }), STAGES[at]) : el("span", { class: "muted" }, "Not recorded")),
           el("td", {}, p.last ? [el("time", { class: "mono" }, p.last.date), el("div", { class: "note clamp", title: p.last.title }, p.last.title)] : el("span", { class: "muted" }, "–")),
@@ -842,7 +880,7 @@ function drawProjects() {
     return;
   }
   list.className = "tickets" + (projects.length < 3 ? " few" : "");
-  list.replaceChildren(...projects.map((p, i) => el("article", { class: "sheet ticket" },
+  list.replaceChildren(...projects.map((p, i) => el("article", { class: `sheet ticket${liveByProject[p.name]?.busy ? " working" : ""}` },
     el("div", { class: "ticket-head" },
       el("span", { class: "jobno" }, jobNo(i)),
       el("div", { style: "flex:1;min-width:0" },
@@ -850,6 +888,7 @@ function drawProjects() {
         p.platform ? el("div", { class: "meta" }, p.platform) : null),
       p.team ? el("span", { class: "tag team" }, "Team") : null,
       rowActions(p)),
+    liveBadge(p.name, { button: true }),
     track(p),
     p.last
       ? el("div", { class: "last" }, icon("i-clock"), el("span", {}, el("time", {}, p.last.date), " · ", p.last.title))
