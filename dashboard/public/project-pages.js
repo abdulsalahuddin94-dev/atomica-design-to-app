@@ -5,6 +5,7 @@
 
 const PROJECT_PAGES = [
   ["pipeline", "Pipeline", "i-pipe"],
+  ["research", "Research", "i-search"],
   ["plan", "Plan", "i-docs"],
   ["design", "Design", "i-phone"],
   ["review", "Review", "i-message"],
@@ -82,6 +83,7 @@ async function renderProjectPage(name, page) {
   if (page === "design") return drawDesign(main, p);
   if (page === "connect") return drawConnect(main, p);
   if (page === "backend") return drawBackend(main, p);
+  if (page === "research") return drawResearch(main, p);
   if (page === "plan") return drawPlan(main, p);
   if (page === "storybook") return drawStorybook(main, p);
   if (page === "github") return drawGithub(main, p);
@@ -1175,6 +1177,142 @@ async function drawConnect(main, p) {
     fillFigma(); // the tools may have arrived before this card was on the page
   }
   await load().catch((e) => { body.replaceChildren(el("p", { class: "p-empty" }, "Could not run the checks.")); showError(e); });
+}
+
+// ---------- Research: what the design rests on (Discover's Research/ files as tabs) ----------
+// Each file is a tab; evidence tags ([S4], [M1], [A]...) become coloured chips that name their source on hover,
+// personas become cards and the decision log becomes one card per decision (We believe / Wrong if). Read-only.
+const EVIDENCE = {
+  S: ["ev-s", "Source", "a published source"], M: ["ev-m", "Market", "a product we looked at"], I: ["ev-i", "Interview", "primary research"],
+  A: ["ev-a", "Assumption", "not backed by evidence yet"], Syn: ["ev-syn", "Synthetic", "AI-made, never counted as evidence"],
+};
+const EVIDENCE_EXTRA = { brief: ["ev-b", "Brief", "what you wrote in the product brief (Research/00-request.md)"] };
+function evidenceChips(root, sources = {}) {
+  const re = /\[(S|M|I|A|Syn|brief)(\d*)\]/g, has = /\[(S|M|I|A|Syn|brief)\d*\]/; // `has` without g: no lastIndex state
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (has.test(n.nodeValue) && !n.parentElement.closest("code,pre,a,.ev")) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+  const nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  for (const n of nodes) {
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    n.nodeValue.replace(re, (m, k, num, at) => {
+      frag.append(n.nodeValue.slice(last, at));
+      const [cls, label, what] = EVIDENCE[k] || EVIDENCE_EXTRA[k];
+      const id = k + num;
+      frag.append(el("span", { class: `ev ${cls}`, title: sources[id] ? `${id}: ${sources[id]}` : `${label}: ${what}` }, id));
+      last = at + m.length;
+      return m;
+    });
+    frag.append(n.nodeValue.slice(last));
+    n.replaceWith(frag);
+  }
+}
+// Nodes after `start` up to (not including) the next heading of the same level or higher.
+function sectionAfter(start) {
+  const lvl = +start.tagName[1], out = [];
+  for (let n = start.nextElementSibling; n && !(/^H[1-4]$/.test(n.tagName) && +n.tagName[1] <= lvl); n = n.nextElementSibling) out.push(n);
+  return out;
+}
+// "## Personas" (drawn as h3) with one "### ..." (h4) per persona -> a grid of cards. "- **Goal:** ..." items become rows.
+function personaCards(root) {
+  for (const h of [...root.querySelectorAll("h3")].filter((x) => /persona/i.test(x.textContent))) {
+    const parts = sectionAfter(h);
+    const heads = parts.filter((x) => x.tagName === "H4");
+    if (!heads.length) continue;
+    const grid = el("div", { class: "persona-grid" });
+    for (const ph of heads) {
+      const body = sectionAfter(ph);
+      const assumed = /\[A\]/.test(ph.textContent) || !!ph.querySelector(".ev-a");
+      ph.querySelectorAll(".ev").forEach((x) => x.remove());
+      const name = ph.textContent.replace(/^\s*\d+[.)]\s*/, "").trim();
+      const [title, role] = name.match(/^(.*?)\s*\((.*)\)\s*$/)?.slice(1) || [name, ""];
+      const rows = el("dl", {});
+      const rest = [];
+      for (const b of body) {
+        if (b.tagName === "UL") for (const li of b.children) {
+          const lab = li.firstElementChild?.tagName === "B" ? li.firstElementChild : null;
+          if (lab) { const k = lab.textContent.replace(/:\s*$/, ""); lab.remove(); rows.append(el("dt", {}, k), el("dd", { html: li.innerHTML.replace(/^\s*:?\s*/, "") })); }
+          else rest.push(li.cloneNode(true));
+        } else rest.push(b);
+      }
+      grid.append(el("article", { class: "persona" },
+        el("header", {}, el("span", { class: "avatar", "aria-hidden": "true" }, title.replace(/^the\s+/i, "").slice(0, 1).toUpperCase()),
+          el("div", {}, el("b", {}, title), role ? el("small", {}, role) : null),
+          assumed ? el("span", { class: "ev ev-a", title: "Proto persona: built from the brief and desk research, not interviews yet" }, "Assumption") : null),
+        rows, rest.length ? el("div", { class: "more" }, rest) : null));
+      body.forEach((b) => b.remove());
+      ph.remove();
+    }
+    h.after(grid);
+  }
+}
+// A table with ID and Bet columns (05-decisions) -> one card per decision.
+function decisionCards(root) {
+  for (const wrap of root.querySelectorAll(".tablewrap")) {
+    const th = [...wrap.querySelectorAll("thead th")].map((x) => x.textContent.trim().toLowerCase());
+    const col = (re) => th.findIndex((t) => re.test(t));
+    const [iId, iChoice, iWhy, iBet, iEv, iDate] = [/^id$/, /choice|decision/, /^why/, /^bet/, /evidence/, /date/].map(col);
+    if (iId < 0 || iBet < 0) continue;
+    const grid = el("div", { class: "decision-grid" });
+    for (const tr of wrap.querySelectorAll("tbody tr")) {
+      const td = [...tr.children];
+      const cell = (i) => (i >= 0 && td[i] ? td[i].innerHTML : "");
+      const bet = cell(iBet);
+      const m = bet.match(/^([\s\S]*?);?\s*wrong if\s+([\s\S]*)$/i);
+      grid.append(el("article", { class: "decision" },
+        el("header", {}, el("span", { class: "id" }, td[iId].textContent.trim()), el("b", { html: cell(iChoice) }), iDate >= 0 ? el("small", {}, td[iDate].textContent.trim()) : null),
+        iWhy >= 0 && cell(iWhy) ? el("p", { class: "why", html: cell(iWhy) }) : null,
+        m ? el("dl", { class: "bet" }, el("dt", {}, "We believe"), el("dd", { html: m[1].replace(/^\s*we believe\s*/i, "") }), el("dt", { class: "wrong" }, "Wrong if"), el("dd", { html: m[2] }))
+          : el("p", { class: "note", html: bet }),
+        iEv >= 0 && cell(iEv) ? el("p", { class: "evidence", html: `Evidence: ${cell(iEv)}` }) : null));
+    }
+    wrap.replaceWith(grid);
+  }
+}
+async function drawResearch(main, p) {
+  const enc = encodeURIComponent(p.name);
+  const st = await api(`/api/project/${enc}/research`).catch((e) => { showError(e); return null; });
+  if (!st) { main.append(el("p", { class: "p-empty" }, "Could not read the Research folder.")); return; }
+  const total = {};
+  for (const d of st.docs) for (const [k, n] of Object.entries(d.tags)) total[k] = (total[k] || 0) + n;
+  main.append(head(p, "Research", "What the design rests on: the brief, the market, the users and the decisions.", [
+    el("button", { class: "ghost sm", type: "button", onclick: async () => { toast((await copyText(st.folder)) ? `Copied: ${st.folder}` : st.folder); } }, icon("i-copy"), "Copy folder path")]));
+  if (!st.exists) {
+    main.append(el("div", { class: "p-empty plan-none" },
+      el("p", {}, el("b", {}, "No research yet.")),
+      el("p", { class: "small" }, "The Discover stage writes it after the intake: the brief, desk and market research, users and journeys, then the decisions the design follows. Every claim carries its evidence."),
+      el("button", { class: "primary sm", type: "button", onclick: () => start({ prompt: PROMPTS.project(p.name), project: p.name, title: p.title }).catch(showError) }, icon("i-message"), "Continue in chat")));
+    return;
+  }
+  const legend = el("div", { class: "ev-legend" }, Object.entries(EVIDENCE).map(([k, [cls, label, what]]) =>
+    el("span", { title: what }, el("span", { class: `ev ${cls}` }, k), ` ${label}`, total[k] ? el("b", {}, ` ${total[k]}`) : el("span", { class: "muted" }, " 0"))));
+  const tabs = el("div", { class: "p-seg research-tabs", role: "tablist" });
+  const doc = el("article", { class: "sheet plan-doc research-doc" });
+  const files = el("aside", { class: "sheet research-inputs" },
+    el("h3", {}, "Your files"),
+    el("p", { class: "muted small" }, "Added to Inputs/Research. Claude reads them in Discover."),
+    st.inputs.length ? el("ul", {}, st.inputs.map((f) => el("li", {}, el("span", { class: "mono" }, f.name), el("small", { class: "muted" }, ` ${fmtDate(f.mtime).slice(0, 10)}`)))) : el("p", { class: "muted small" }, "None yet."));
+  main.append(legend, tabs, el("div", { class: "research" }, doc, files));
+  const key = `researchTab:${p.name}`;
+  let cur = null;
+  try { cur = localStorage.getItem(key); } catch {}
+  if (!st.docs.some((d) => d.file === cur)) cur = st.docs[0].file;
+  async function show(file) {
+    cur = file;
+    try { localStorage.setItem(key, file); } catch {}
+    tabs.replaceChildren(...st.docs.map((d) => el("button", { type: "button", role: "tab", class: d.file === file ? "on" : null, "aria-selected": String(d.file === file), title: d.title, onclick: () => show(d.file) }, d.tab)));
+    let d;
+    try { d = await api(`/api/project/${enc}/research-file?f=${encodeURIComponent(file)}`); } catch (e) { showError(e); return; }
+    if (cur !== file) return;
+    const md = el("div", { class: "md", dir: "auto", html: markdown(d.body) });
+    evidenceChips(md, st.sources);
+    personaCards(md);
+    decisionCards(md);
+    doc.replaceChildren(md, el("div", { class: "p-actions" },
+      el("button", { class: "ghost sm", type: "button", onclick: async () => { toast((await copyText(d.path)) ? `Copied: ${d.path}` : d.path); } }, icon("i-copy"), "Copy file path")));
+    drawDiagrams(doc);
+  }
+  show(cur);
 }
 
 // ---------- Plan: Planning/ steps, documents and the three light checkpoints ----------
