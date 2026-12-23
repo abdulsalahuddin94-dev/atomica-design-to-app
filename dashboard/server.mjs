@@ -44,6 +44,9 @@ const PROJECTS = findProjects();
 // Projects outside this checkout: every conversation may read and write there (project data only), and is told so.
 const PROJECTS_OUTSIDE = path.relative(ROOT, PROJECTS).startsWith("..");
 const PROJECTS_NOTE = PROJECTS_OUTSIDE ? `Project folders ("My Projects/<Project>") are in ${PROJECTS}, outside this working folder; read and write project data there. Do not change any other file outside this working folder (the main checkout's workflow files and its master branch stay as they are). The workflow's tools and skills are the ones in this working folder.` : "";
+// Every dashboard conversation is told where it runs, so it never sends the user to a terminal for what the dashboard does
+// itself (Abdul, Sanad test 2026-12-23: "type /clear" at the end of a phase).
+const DASHBOARD_NOTE = `You are running inside the Atomica dashboard (a browser window), not a terminal. The user cannot type /clear or other slash commands of the terminal here. When a phase ends and a new session is due (Design_System_Intake_Skill "One phase per session"), write the handoff as usual, then ask with AskUserQuestion: "Start <next phase> in a new conversation (Recommended)" (description: the dashboard opens a fresh conversation on this project; it resumes from the project files) / "Stay in this conversation". The dashboard opens the new conversation itself when that option is picked; never tell the user to open a terminal or type /clear.`;
 const PUBLIC = path.join(HERE, "public");
 const STATE = path.join(ROOT, ".claude", ".state");
 const HISTORY = path.join(STATE, "dashboard-sessions.json");
@@ -690,7 +693,11 @@ function runQuery(s, resume) {
     prompt: s.inbox,
     options: {
       cwd: ROOT,
-      ...(PROJECTS_OUTSIDE ? { additionalDirectories: [PROJECTS], systemPrompt: { type: "preset", preset: "claude_code", append: PROJECTS_NOTE } } : {}),
+      // Unchanged prompt otherwise: the SDK's default (empty) system prompt, now holding the dashboard note; projects kept
+      // outside the working folder keep the Claude Code preset with both notes appended.
+      ...(PROJECTS_OUTSIDE
+        ? { additionalDirectories: [PROJECTS], systemPrompt: { type: "preset", preset: "claude_code", append: `${DASHBOARD_NOTE}\n\n${PROJECTS_NOTE}` } }
+        : { systemPrompt: DASHBOARD_NOTE }),
       settingSources: ["user", "project", "local"],
       includePartialMessages: true,
       abortController: s.abort,

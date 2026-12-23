@@ -1606,7 +1606,16 @@ function renderChat(id, mount) {
     const multi = e.questions.some((q) => q.multiSelect) || e.questions.length > 1;
     const submit = () => {
       for (const q of e.questions) if (!answers[q.question]) return;
-      api(`/api/sessions/${id}/answer`, { requestId: e.requestId, answers }).catch(showError);
+      const sent = api(`/api/sessions/${id}/answer`, { requestId: e.requestId, answers });
+      sent.catch(showError);
+      // End of a phase: "Start <phase> in a new conversation" opens a fresh conversation on the same project (the dashboard
+      // note in server.mjs tells Claude to ask this instead of sending the user to /clear in a terminal).
+      const fresh = Object.values(answers).some((a) => /^start\b.*\bnew conversation\b/i.test(String(a)));
+      const proj = state.session?.project;
+      if (fresh && proj) sent.then(() => {
+        const p = projects.find((x) => x.name === proj);
+        return start({ prompt: PROMPTS.project(proj), project: proj, title: p?.title || proj });
+      }).catch(showError);
     };
     for (const q of e.questions) {
       const box = el("div", { class: "q" }, el("h4", { dir: "auto" }, withTerms(q.question)));
