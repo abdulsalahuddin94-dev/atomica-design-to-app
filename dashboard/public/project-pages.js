@@ -1269,6 +1269,57 @@ function decisionCards(root) {
     wrap.replaceWith(grid);
   }
 }
+// New research after Discover (steps/discover.md 17.8c): files and notes go to Inputs/Research, then a conversation
+// compares them with the research and asks one question per new or conflicting finding before any file changes.
+const RESEARCH_PROMPT = (p, files) => `New research was added to "${p}" (My Projects/${p}): ${files.map((f) => `Inputs/Research/${f}`).join(", ")}. Follow Design_System_Intake_Skill/steps/discover.md section 17.8c: read each file, compare it with Research/ and Planning/, show the findings table (confirms, new, conflicts, hits a bet), then ask me one question per new or conflicting finding before changing any research file, and list what it touches in the IA, flows and screens.`;
+function addResearch(p, onDone) {
+  const dlg = el("dialog", { class: "ask research-add" });
+  const list = el("ul", { class: "file-list" });
+  const picked = [];
+  const pick = el("input", { type: "file", multiple: true, hidden: true, onchange: () => {
+    for (const f of pick.files) {
+      if (f.size > 50 * 1048576) { toast(`${f.name} is over 50 MB; copy it into Inputs/Research by hand.`); continue; }
+      picked.push(f);
+      const row = el("li", {}, el("span", { class: "fname" }, f.name),
+        el("button", { type: "button", class: "ghost sm", "aria-label": `Remove ${f.name}`, onclick: () => { picked.splice(picked.indexOf(f), 1); row.remove(); } }, icon("i-x")));
+      list.append(row);
+    }
+    pick.value = "";
+  } });
+  const notes = el("textarea", { rows: 6, dir: "auto", placeholder: "Meeting notes, an interview summary or a finding, e.g. \"Call with 3 home-care centers: all want to set their own prices per area.\"" });
+  const ok = el("button", { type: "button", class: "primary" }, "Add and review in chat");
+  const read = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+  ok.onclick = async () => {
+    const text = notes.value.trim();
+    if (!picked.length && !text) { toast("Add a file or write the notes first."); return; }
+    ok.disabled = true; ok.textContent = "Adding…";
+    const added = [];
+    const url = `/api/projects/${encodeURIComponent(p.name)}/inputs`;
+    try {
+      for (const f of picked) added.push((await api(url, { kind: "Research", name: f.name, data: await read(f) })).name);
+      if (text) {
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+        const data = await read(new Blob([`# Notes added ${new Date().toISOString().slice(0, 10)}\n\n${text}\n`], { type: "text/markdown" }));
+        added.push((await api(url, { kind: "Research", name: `notes-${stamp}.md`, data })).name);
+      }
+    } catch (e) { showError(e); ok.disabled = false; ok.textContent = "Add and review in chat"; return; }
+    dlg.close(); dlg.remove(); onDone?.();
+    start({ prompt: RESEARCH_PROMPT(p.name, added), project: p.name, title: `Research: ${added.length === 1 ? added[0] : `${added.length} new files`}` }).catch(showError);
+  };
+  dlg.append(el("div", { class: "ask-form" },
+    el("h3", {}, "Add research"),
+    el("p", { class: "muted" }, "Interviews, survey results, meeting notes, a competitor you found. Claude compares it with the research, shows what it confirms, adds or contradicts, and asks you about each new or conflicting point before any file changes."),
+    el("div", { class: "research-drop" }, el("button", { type: "button", class: "ghost sm", onclick: () => pick.click() }, icon("i-upload"), "Choose files"), pick, el("span", { class: "muted small" }, "PDF, Word, text, spreadsheets, images")),
+    list,
+    el("label", { class: "small" }, "Notes or a finding (optional)", notes),
+    el("div", { class: "ask-buttons" }, el("button", { type: "button", class: "ghost", onclick: () => { dlg.close(); dlg.remove(); } }, "Cancel"), ok)));
+  document.body.append(dlg);
+  dlg.showModal();
+  // drag and drop anywhere on the dialog
+  dlg.addEventListener("dragover", (e) => { e.preventDefault(); dlg.classList.add("over"); });
+  dlg.addEventListener("dragleave", () => dlg.classList.remove("over"));
+  dlg.addEventListener("drop", (e) => { e.preventDefault(); dlg.classList.remove("over"); const dt = new DataTransfer(); for (const f of e.dataTransfer.files) dt.items.add(f); pick.files = dt.files; pick.onchange(); });
+}
 async function drawResearch(main, p) {
   const enc = encodeURIComponent(p.name);
   const st = await api(`/api/project/${enc}/research`).catch((e) => { showError(e); return null; });
@@ -1276,7 +1327,8 @@ async function drawResearch(main, p) {
   const total = {};
   for (const d of st.docs) for (const [k, n] of Object.entries(d.tags)) total[k] = (total[k] || 0) + n;
   main.append(head(p, "Research", "What the design rests on: the brief, the market, the users and the decisions.", [
-    el("button", { class: "ghost sm", type: "button", onclick: async () => { toast((await copyText(st.folder)) ? `Copied: ${st.folder}` : st.folder); } }, icon("i-copy"), "Copy folder path")]));
+    el("button", { class: "ghost sm", type: "button", onclick: async () => { toast((await copyText(st.folder)) ? `Copied: ${st.folder}` : st.folder); } }, icon("i-copy"), "Copy folder path"),
+    st.exists ? el("button", { class: "primary sm", type: "button", onclick: () => addResearch(p) }, icon("i-plus"), "Add research") : null]));
   if (!st.exists) {
     main.append(el("div", { class: "p-empty plan-none" },
       el("p", {}, el("b", {}, "No research yet.")),
@@ -1290,7 +1342,7 @@ async function drawResearch(main, p) {
   const doc = el("article", { class: "sheet plan-doc research-doc" });
   const files = el("aside", { class: "sheet research-inputs" },
     el("h3", {}, "Your files"),
-    el("p", { class: "muted small" }, "Added to Inputs/Research. Claude reads them in Discover."),
+    el("p", { class: "muted small" }, "In Inputs/Research. Add more with Add research: Claude checks them against the research and asks before changing it."),
     st.inputs.length ? el("ul", {}, st.inputs.map((f) => el("li", {}, el("span", { class: "mono" }, f.name), el("small", { class: "muted" }, ` ${fmtDate(f.mtime).slice(0, 10)}`)))) : el("p", { class: "muted small" }, "None yet."));
   main.append(legend, tabs, el("div", { class: "research" }, doc, files));
   const key = `researchTab:${p.name}`;

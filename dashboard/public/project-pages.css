@@ -499,3 +499,9 @@ body.rail.focus .shell{grid-template-columns:minmax(0,1fr)}
 .decision .evidence{margin:0;font-size:12px;color:var(--ink-3)}
 .research-doc .md td,.research-doc .md th{overflow-wrap:break-word;word-break:normal}
 .research-doc .md td:first-child,.research-doc .md th:first-child{min-width:120px;font-weight:600}
+dialog.research-add{width:min(620px,calc(100vw - 32px))}
+dialog.research-add.over{outline:2px dashed var(--cyan);outline-offset:-8px}
+.research-drop{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px;border:1px dashed var(--rule-2);border-radius:var(--r)}
+dialog.research-add label{display:grid;gap:6px;font-weight:600}
+dialog.research-add .file-list{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+dialog.research-add .file-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
