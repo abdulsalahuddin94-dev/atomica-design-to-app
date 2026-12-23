@@ -8,7 +8,7 @@ description: MANDATORY prerequisite before any programmatic Figma write — use_
 > - The "required companion" is `figma-use` plus `tools/figma_helpers.figma.js` (`DS.*`, Design_System_Intake_Skill section 0c). End every write script with `DS.readBack(...)` (hard rule 7 below).
 > - For detached or missing variable bindings, load `.claude/skills/fix-variable-bindings/` (adapted from the same pack).
 > - Token budget: read this file once per build session, then only the one `references/*.md` file that matches the code you are about to send (hard rule 4). Never load the whole folder.
-> - Our own `memory/lessons.md` and `memory/decisions.md` win where they differ (FigCli output limit, `DS.paint` fallback, Badge swap order...).
+> - Our own `memory/lessons.md` (search it for the API you use) and `memory/decisions/` win where they differ (FigCli output limit, `DS.paint` fallback, Badge swap order...).
 > - Publishing hygiene (hard rule 10) matches our rule: no company names, dates or people in Figma text.
 > - New insight: log it in `memory/lessons.md` (our rule: every fix is logged) and, when it is a general Plugin API fact, also append it to the matching `references/*.md` here per the protocol at the end. The original pack's plugin-install notes do not apply.
 
