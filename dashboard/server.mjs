@@ -47,6 +47,11 @@ const PROJECTS_NOTE = PROJECTS_OUTSIDE ? `Project folders ("My Projects/<Project
 // Every dashboard conversation is told where it runs, so it never sends the user to a terminal for what the dashboard does
 // itself (Abdul, Sanad test 2026-12-23: "type /clear" at the end of a phase).
 const DASHBOARD_NOTE = `You are running inside the Atomica dashboard (a browser window), not a terminal. The user cannot type /clear or other slash commands of the terminal here. When a phase ends and a new session is due (Design_System_Intake_Skill "One phase per session"), write the handoff as usual, then ask with AskUserQuestion: "Start <next phase> in a new conversation (Recommended)" (description: the dashboard opens a fresh conversation on this project; it resumes from the project files) / "Stay in this conversation". The dashboard opens the new conversation itself when that option is picked; never tell the user to open a terminal or type /clear.`;
+// A conversation opened on a project knows it: "Start" or "hi" there resumes that project at intake 0.0 without asking
+// which project (Abdul, Sanad test 2026-12-23).
+const dashboardNote = (s) => s.project
+  ? `${DASHBOARD_NOTE}\n\nThis conversation is on the project "${s.project}" (My Projects/${s.project}). When the user types Start, Continue, hi or any message without a task, resume this project (intake 0.0 picks it; do not ask which project). Ask which project only if the user asks to switch to another one.`
+  : DASHBOARD_NOTE;
 const PUBLIC = path.join(HERE, "public");
 const STATE = path.join(ROOT, ".claude", ".state");
 const HISTORY = path.join(STATE, "dashboard-sessions.json");
@@ -696,8 +701,8 @@ function runQuery(s, resume) {
       // Unchanged prompt otherwise: the SDK's default (empty) system prompt, now holding the dashboard note; projects kept
       // outside the working folder keep the Claude Code preset with both notes appended.
       ...(PROJECTS_OUTSIDE
-        ? { additionalDirectories: [PROJECTS], systemPrompt: { type: "preset", preset: "claude_code", append: `${DASHBOARD_NOTE}\n\n${PROJECTS_NOTE}` } }
-        : { systemPrompt: DASHBOARD_NOTE }),
+        ? { additionalDirectories: [PROJECTS], systemPrompt: { type: "preset", preset: "claude_code", append: [dashboardNote(s), PROJECTS_NOTE].join("\n\n") } }
+        : { systemPrompt: dashboardNote(s) }),
       settingSources: ["user", "project", "local"],
       includePartialMessages: true,
       abortController: s.abort,
