@@ -10,10 +10,14 @@ This repo has a live Storybook of the default Web reference design system (folde
 - Other AI tools get the same notice from `AGENTS.md`, `.cursor/rules/storybook.mdc`, `.github/copilot-instructions.md` and `GEMINI.md`.
 
 ## Project memory
-Shared facts and Abdul's standing decisions (read before any work; update the matching file when a decision changes):
+The index and the rules that always apply load here:
 @memory/MEMORY.md
 @memory/decisions.md
-@memory/lessons.md
+
+The rest is read when the work needs it, not in every session (Abdul, 2026-12-23, token saving):
+- **Decisions:** before a piece of work, read its topic file in `memory/decisions/` (table in `memory/decisions.md`).
+- **Lessons:** before building, changing or fixing something, list the titles with `grep -n "^## " memory/lessons.md` (once per session) and read only the entries of the same kind of work. Search it for the error text when something fails.
+- Do not import either of them here; `node tools/context_budget.cjs` checks the size.
 
 ## Handoff from other tools (check at session start)
 Other tools (Codex, Cursor, Antigravity...) may work here between Claude sessions; they follow `AGENTS.md`, log each change in the project's `CHANGELOG.md` with a `Tool:` line and commit with a `[Tool]` prefix. At the start of every session:
@@ -30,7 +34,7 @@ It checks which Figma tools are installed first (FigCli = figma-cli, Yolo mode R
 
 **Quick mode:** `/ds-quick <task>` (or "quick mode") does one task on a live file (one component, an audit, one fix) without the intake questions, a `My Projects/` folder or project skills. Preflight, the file check, the rules and the audit still apply: `Design_System_Intake_Skill/steps/quick-mode.md`.
 
-**Dashboard:** `Start-Dashboard.cmd` / `.command` opens a local browser interface (`dashboard/`) that runs this same Claude Code session; your menus show there as buttons, so ask with AskUserQuestion exactly as in the terminal (`memory/decisions.md` > Dashboard).
+**Dashboard:** `Start-Dashboard.cmd` / `.command` opens a local browser interface (`dashboard/`) that runs this same Claude Code session; your menus show there as buttons, so ask with AskUserQuestion exactly as in the terminal (`memory/decisions/dashboard.md`).
 
 **Improving the workflow:** `/contribute` lets any teammate add a lesson, rule, reference design system, icon library or skill / step / tool change as a pull request for Abdul's review; `/contribute review` is Abdul's review. In a teammate's session a fixed mistake is offered through `/contribute` instead of editing `memory/` (`CONTRIBUTING.md`).
 
@@ -47,13 +51,13 @@ Before any script that writes to Figma (FigCli `eval`, `figma_execute`, `use_fig
 
 Knowledge base (exact values, read these instead of re-deriving or re-reading Figma): each DS folder has `data/tokens.json`, `data/component-registry.json`, `data/rules.json`, `data/screen-templates.json` and `docs/decisions.md`. Tools in `tools/` (`build_tokens.py`, `recolor.py`, `lint_token_names.cjs`, `design_md.py`).
 
-Subagents (`.claude/agents/`): `ds-auditor` (read-only QA after every build step and for weekly drift), `token-extractor` (Figma variables or screens to `data/tokens.json`), `docs-writer` (skills, registry and usage docs from Figma). Hooks in `.claude/settings.json` check the machine's dependencies once (`tools/dependencies.json`), block absolute paths in files, stop Figma scripts that break the quality rules (raw values, default names, screen size floor, hover on mobile), gate "done" on code-to-Figma screens at 98% measured fidelity, remind you to Publish / Accept updates, block commits with secrets, ask before risky deletes and remind you to run the audit after Figma changes (`memory/decisions.md` > Automatic checks). Weekly drift audit definition: `.claude/scheduled/weekly-drift-audit.md` (not enabled).
+Subagents (`.claude/agents/`): `ds-auditor` (read-only QA after every build step and for weekly drift), `token-extractor` (Figma variables or screens to `data/tokens.json`), `docs-writer` (skills, registry and usage docs from Figma). Hooks in `.claude/settings.json` check the machine's dependencies once (`tools/dependencies.json`), block absolute paths in files, stop Figma scripts that break the quality rules (raw values, default names, screen size floor, hover on mobile), gate "done" on code-to-Figma screens at 98% measured fidelity, remind you to Publish / Accept updates, block commits with secrets, ask before risky deletes and remind you to run the audit after Figma changes (`memory/decisions/automatic-checks.md`). Weekly drift audit definition: `.claude/scheduled/weekly-drift-audit.md` (not enabled).
 
 Reference library: studied design systems (any company, Web / iOS / Android / cross-platform), one entry per company and platform in `references.json` (folder, Figma link, Storybook, platform default); each folder has Foundation_Skill + Component_Skills + data. Never hardcode a company name in skills, intake or docs; read the entry. How to add one: `/study-reference-ds` (`References.md` > "Adding a design system", scaffold with `tools/add_reference.py`): a public Figma file is required, a GitHub link optional. Systems with code only are catalogued in `Reference_Library/code_references.json` (code reference, never offered as a template); Figma kits waiting to be studied are in `Reference_Library/study_queue.md`.
 Style library: `Style_Library/` (index `styles.json`) holds looks only (colors, type, radius, mood), offered at Greenfield intake 0.3e (`steps/style-library.md`); the structure always comes from the reference library. Brand-inspired styles: "inspired by", never the company's identity (`Style_Library/README.md`).
 
 ## Rules
-Abdul's standing rules live in one place: `memory/decisions.md` (imported above). This list holds only what is not there.
+Abdul's standing rules live in one place: `memory/decisions.md` (the index imported above) and its topic files in `memory/decisions/`. This list holds only what is not there.
 - The full list of prohibitions is `data/rules.json > off_limits` in each DS folder (read it before any build). ds-auditor checks every rule; `.claude/hooks/guard_figma.cjs` blocks detaching and asks before writing to an original reference template. What each instance swap or slot accepts is in `data/component-registry.json > slots`.
 - Colors are recolor-ready: Semantic tokens only alias Primitives; a color change runs `tools/recolor.py` (full shade scale regenerated, contrast re-checked) and never edits components.
 - Fix on create: every problem found while setting up a project from an existing file is fixed in the project's copy (`tools/fix_tokens.py`, then component gaps), without asking first; results are shown at the Foundation checkpoint.

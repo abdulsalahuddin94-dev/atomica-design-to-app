@@ -25,7 +25,7 @@ If something is missing, audit the whole open file and say what you assumed.
 ## Before auditing
 1. Confirm the connection and the file. FigCli: `daemon status`, then `FIGMA_FILE="<name>" node src/index.js eval "figma.root.name"`; stop and report if the name is not the expected file. Desktop Bridge: `figma_get_status` confirms it is connected and which file is open; if not connected, stop and report that. If more than one file is connected, pin the target with `figma_navigate` (`lock: true`); screenshots also need that file as the visible Figma tab (ask the caller to ask the user, or use the saved PNGs in `references/screens/` and say so).
 2. Load the `audit-design-system` skill if it is available.
-3. Read `memory/MEMORY.md`, the platform Main Skill, the project's `Foundation_Skill/SKILL.md`, the relevant Component_Skill and `data/rules.json` (thresholds: contrast, touch targets, spacing base, radius usage; `off_limits` = the prohibitions you check; `data/component-registry.json > slots` = what each swap/slot may contain).
+3. Read `memory/decisions/build-rules.md` (Foundation, components) or `memory/decisions/screens.md` (screens, usability), and both for drift; then the platform Main Skill, the project's `Foundation_Skill/SKILL.md`, the relevant Component_Skill and `data/rules.json` (thresholds: contrast, touch targets, spacing base, radius usage; `off_limits` = the prohibitions you check; `data/component-registry.json > slots` = what each swap/slot may contain).
 
 ## Checklist (build mode)
 Report each line as a number, never "looks fine":

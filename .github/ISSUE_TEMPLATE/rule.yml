@@ -5,7 +5,7 @@ labels: [contribution]
 body:
   - type: markdown
     attributes:
-      value: "Abdul reviews every proposal before it goes into `memory/decisions.md` or a skill. Use `[Improvement]` in the title for a change to a skill, step or tool. This repo is public: nothing private."
+      value: "Abdul reviews every proposal before it goes into `memory/decisions/` or a skill. Use `[Improvement]` in the title for a change to a skill, step or tool. This repo is public: nothing private."
   - type: textarea
     id: proposal
     attributes:
