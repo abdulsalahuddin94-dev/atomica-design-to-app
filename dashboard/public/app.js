@@ -66,7 +66,8 @@ function inline(s) {
 // Draws the ```mermaid blocks markdown() left in a container (Plan page: Site map, user flows) and adds Save as SVG
 // under each, for slides. Mermaid loads from the CDN on first use; offline the block stays readable text.
 let mermaidLib = null;
-async function drawDiagrams(root) {
+// onEdit(n): the Plan page adds "Edit on canvas" under each flowchart (flow-canvas.js), n = its block number in the file.
+async function drawDiagrams(root, { onEdit } = {}) {
   const blocks = [...root.querySelectorAll("pre.mermaid:not([data-done])")];
   if (!blocks.length) return;
   try {
@@ -76,7 +77,8 @@ async function drawDiagrams(root) {
     mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "default", securityLevel: "strict", flowchart: { htmlLabels: false } });
     for (const [n, pre] of blocks.entries()) {
       pre.dataset.done = "1";
-      const { svg } = await mermaid.render(`diagram-${Date.now()}-${n}`, pre.textContent);
+      const src = pre.textContent;
+      const { svg } = await mermaid.render(`diagram-${Date.now()}-${n}`, src);
       const fig = el("figure", { class: "diagram", dir: "ltr", html: svg });
       // Real size (mermaid sets width 100%, which shrinks a wide sitemap to unreadable text); the frame scrolls.
       const s = fig.querySelector("svg"), vb = s?.viewBox?.baseVal;
@@ -85,7 +87,9 @@ async function drawDiagrams(root) {
         const a = el("a", { href: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), download: `${(root.querySelector("h3")?.textContent || "diagram").replace(/[^\w-]+/g, "-")}-${n + 1}.svg` });
         a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       } }, "Save as SVG");
-      pre.replaceWith(el("div", { class: "diagram-wrap" }, fig, save));
+      const editable = onEdit && /^\s*(flowchart|graph)\b/i.test(src);
+      pre.replaceWith(el("div", { class: "diagram-wrap" }, fig, el("div", { class: "diagram-actions" },
+        editable ? el("button", { class: "primary sm", type: "button", onclick: () => onEdit(n) }, "Edit on canvas") : null, save)));
     }
   } catch (e) { console.warn("diagram not drawn:", e); }
 }
@@ -329,7 +333,8 @@ async function start(body) {
   location.hash = `#/chat/${s.id}`;
 }
 
-function askText({ title, help, okLabel = "Start", placeholder = "" }) {
+// value: the text to start from (rename); allowEmpty: OK with an empty box returns "" instead of null (clear a label).
+function askText({ title, help, okLabel = "Start", placeholder = "", value = "", allowEmpty = false }) {
   return new Promise((resolve) => {
     let dlg = $("#ask");
     if (!dlg) { document.body.append($("#tpl-dialog").content.cloneNode(true)); dlg = $("#ask"); }
@@ -337,9 +342,10 @@ function askText({ title, help, okLabel = "Start", placeholder = "" }) {
     $("#ask-help").textContent = help || "";
     $("#ask-ok").textContent = okLabel;
     const input = $("#ask-input");
-    input.value = "";
+    input.value = value;
     input.placeholder = placeholder;
-    dlg.onclose = () => resolve(dlg.returnValue === "ok" && input.value.trim() ? input.value.trim() : null);
+    dlg.returnValue = "";
+    dlg.onclose = () => resolve(dlg.returnValue === "ok" && (input.value.trim() || allowEmpty) ? input.value.trim() : null);
     dlg.showModal();
     input.focus();
   });
@@ -697,6 +703,13 @@ function stageIndex(p, STAGES = stagesOf(p)) {
   const next = text.match(/next (?:phase|step)[:\s]+([\w ]+)/);
   const at = next ? STAGES.findIndex((s) => stageWords(s).some((w) => next[1].trim().startsWith(w))) : -1;
   if (at >= 0) return at;
+  // The brief's Next step or Phase line names the stage first ("Foundation on the ... copy; Screens later ..."):
+  // that first word wins over stages the line only mentions later (Sanad test: it showed Live prototype).
+  for (const line of [p.next, p.phase]) {
+    const head = String(line || "").toLowerCase().replace(/^\W*(next(?: phase| step)?\s*:?\s*)?/, "");
+    const first = STAGES.findIndex((s) => stageWords(s).some((w) => head.startsWith(w)));
+    if (first >= 0) return first;
+  }
   let best = -1;
   STAGES.forEach((s, i) => { if (stageWords(s).some((w) => text.includes(w))) best = i; });
   if (best >= 0 && /(done|approved|finished|complete)/.test(text) && best < STAGES.length - 1) best += 1;
@@ -1272,13 +1285,24 @@ function renderChat(id, mount) {
   };
   const clearAttention = () => { if (!document.hidden) document.title = baseTitle; };
   document.addEventListener("visibilitychange", clearAttention);
-  current.cleanup = () => { document.removeEventListener("visibilitychange", clearAttention); document.title = baseTitle; };
+  // What Claude is doing right now (the newest tool step) and for how long, under the dots, so a long Figma write
+  // never looks frozen (Abdul, Sanad test 2026-11-25).
+  const doing = { text: "", at: 0 };
+  const fmtFor = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; };
+  const paintDoing = () => {
+    const span = typing?.querySelector(".doing");
+    if (!span) return;
+    const figma = /figma|figcli|semantic|primitive|variable|component|frame|screen|style/i.test(doing.text);
+    span.textContent = doing.text ? `${figma ? "Working in Figma" : "Working"}: ${doing.text} · ${fmtFor(Date.now() - doing.at)}` : (doing.at ? `Thinking · ${fmtFor(Date.now() - doing.at)}` : "");
+  };
+  const doingTimer = setInterval(paintDoing, 1000);
+  current.cleanup = () => { document.removeEventListener("visibilitychange", clearAttention); document.title = baseTitle; clearInterval(doingTimer); };
   let typing = null;
   const removeTyping = () => { typing?.remove(); typing = null; };
   const updateTyping = () => {
     removeTyping();
     const who = state.agent === "gemini" ? "Gemini" : "Claude";
-    if (state.busy && !state.pending.size) { typing = el("div", { class: "typing" + (state.agent === "gemini" ? " gemini" : ""), "aria-label": `${who} is working` }, el("i"), el("i"), el("i")); log.append(typing); }
+    if (state.busy && !state.pending.size) { typing = el("div", { class: "typing" + (state.agent === "gemini" ? " gemini" : ""), "aria-label": `${who} is working`, role: "status" }, el("i"), el("i"), el("i"), el("span", { class: "doing" })); log.append(typing); paintDoing(); }
     $("#stop").hidden = !state.busy;
     $("#status-line").textContent = state.limit && state.agent !== "gemini" ? (state.limit.resetsAt ? `Claude is over its usage limit until ${fmtTime(state.limit.resetsAt)}. Messages you send now wait and go out then.` : "Claude is over its usage limit. Messages you send now wait until it is back.") :
       state.pending.size ? `${who} is waiting for your answer above.` : state.busy ? `${who} is working…` :
@@ -1382,6 +1406,7 @@ function renderChat(id, mount) {
         if (nearBottom()) scroll();
         break;
       case "text":
+        Object.assign(doing, { text: "", at: e.at || Date.now() });
         state.toolRow = null;
         if (state.live && e.streamed) { state.live.innerHTML = markdown(e.text); state.live.title = timeTitle(e.at) || ""; finishReply(state.live, e.text); state.live = null; }
         else { state.live = null; stamp(e.at); add(finishReply(el("div", { class: "msg claude" + (e.agent === "gemini" ? " gemini" : ""), dir: "auto", title: timeTitle(e.at), html: markdown(e.text) }), e.text)); }
@@ -1389,6 +1414,9 @@ function renderChat(id, mount) {
         break;
       case "tool":
         state.live = null; wiz.typed = null;
+        { // a bare file path reads better as the action and the file name ("Read notes.md")
+          const d = String(e.detail || ""), path = d && !/\s/.test(d) && /[\\/]/.test(d);
+          Object.assign(doing, { text: path ? `${e.name} ${d.split(/[\\/]/).pop()}` : (d || e.name || ""), at: e.at || Date.now() }); }
         if (!state.toolRow) state.toolRow = add(el("div", { class: "tools" }));
         state.toolRow.append(el("span", { class: "t" + (e.sub ? " sub" : ""), title: `${e.name} ${e.detail}` }, el("b", {}, e.name), e.detail ? ` ${e.detail}` : ""));
         foldTools(state.toolRow);
@@ -1431,6 +1459,7 @@ function renderChat(id, mount) {
       }
       case "busy":
         state.busy = e.busy;
+        Object.assign(doing, { text: "", at: e.busy ? (e.at || Date.now()) : 0 });
         break;
       case "result":
         state.toolRow = null; state.live = null;

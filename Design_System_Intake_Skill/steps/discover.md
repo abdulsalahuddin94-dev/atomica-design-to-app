@@ -84,6 +84,7 @@ Claude does not just list findings: it draws conclusions, recommends one option 
 
 - The approved flows are the screen list: 7e step 1 (gap table) reads `Planning/07-flows/` instead of re-mapping them, and 7e.0 is skipped for those flows. Screen specs (7f) list their states from the matrix and cite the decision IDs.
 - Vibe code / Code first: the prototype builder reads `07-flows/` for routes and `06-ia.md` for navigation and names.
+- **Diagrams edited on the canvas (Abdul, 2026-12-23):** the dashboard's Plan page has **Edit on canvas** under each flowchart in `06-ia.md` and `07-flows/`. Save writes the user's diagram back into that ```mermaid block (card positions go to `Planning/.canvas/`, never into the .md). When the user then asks to update the file, keep the saved diagram exactly as it is and bring the rest in line: the screen lists, the state matrix, the other flows and screen specs that name those screens; set the file back to ready for review. Keep every diagram a Mermaid `flowchart` (nodes, edges, subgraphs) so the canvas can edit it; an id stays the same when only the label changes.
 - Handoff: `Project_Brief.md` (Checkpoints `Discover: Approved <date>` only after the user's answer, `Next step:`), a `CHANGELOG.md` entry with `Phase: Discover` and the `session_cost.py` lines, `status.json > discover.checkpoints`. Then tell the user the phase is done and the next session starts Foundation (or the code).
 
 ## 17.8b Reopening a decision (2026-11-24, idea from ghaida/intent)
@@ -94,6 +95,18 @@ Evidence from later stages can show a logged bet was wrong: prototype comments t
 - **How:** name the decision ID and its bet, show the evidence with counts and tags ("4 of 6 testers stopped at step 2 [I7]"), and Ask (choice) "Reopen <D5.x>?" "Reopen it (Recommended)" / "Keep the decision" / "Back". Only the user reopens. A reopen updates `Research/05-decisions.md` (old row kept, marked replaced), then the IA, flows and screens that cite the ID are listed for change; nothing is rebuilt before that list is approved.
 - **At most one reopen per decision per iteration.** A second one means the framing itself is off: stop and tell the user the tension in plain words instead of reopening again.
 - Log it in `CHANGELOG.md` (`Decision reopened: D5.x, why`).
+
+## 17.8c New research after Discover (Abdul, 2026-12-23)
+
+The user can add research at any time from the dashboard's **Research** page (Add research: documents, meeting notes or a finding). The files land in `Inputs/Research/` and a conversation starts with their names. Also when the user adds files in the terminal and says so.
+1. **Read** every new file and say in one line what each one is (interview, meeting notes, survey export, competitor note, analytics).
+2. **Compare** it with `Research/*.md` and `Planning/`. Sort what it says into: **Confirms** (supports a line already there; it gains the new evidence tag), **New** (nothing covers it), **Conflicts** (says the opposite of a finding, a persona or a decision), **Hits a bet** (meets a decision's "wrong if").
+3. Show one short table of the findings (finding, type, the file and line it touches, evidence tag). Breadth as a number, the 17.10 rules apply: one meeting note is one source, not "users want".
+4. **Ask, one finding per question**, only for New, Conflicts and Hits a bet (Confirms are applied with no question): Ask (choice) "<finding>: what should change?" "Update the research (Recommended)" (description: which file and line change, and what the direction loses or gains) / "Keep it as it is" (description: logged as noted, nothing changes) / "Add it as an open question" (description: goes to research.md > Open questions, to check later) / "Back". When a finding would change the direction (the audience, the core job, the positioning, the brand look) say so in the description and recommend the option the evidence supports.
+5. **Hits a bet:** follow 17.8b (reopen asked separately, at most once per decision per iteration).
+6. **Write:** new evidence gets the next free tag (`[I<n>]` for the user's interviews, survey answers and meeting notes, `[S<n>]` for a published source, `[M<n>]` for a product) with a line in the file's Sources list naming the input file. Rejected findings go to `research.md > Noted, not applied` with the date. Update `research.md` (top insights, open questions) last.
+7. **What it touches:** list the IA, flows, screens and components that cite a changed line or decision ID; nothing is rebuilt before the user approves that list.
+8. Log in `CHANGELOG.md`: `Research updated: <files>, <n> confirms, <n> new, <n> conflicts, decisions reopened: <ids or none>`.
 
 ## 17.9 Gemini Notebook (NotebookLM) through gemini-notebook-mcp-cli
 
@@ -136,7 +149,7 @@ Then restart Claude Code. A session without the MCP tools says so in one line an
 ## Files
 
 ```
-Inputs/Research/          files the user adds (D0.1)
+Inputs/Research/          files the user adds (D0.1, and later from the Research page: 17.8c)
 Research/
   00-request.md           the product brief (intake 0.3b "Don't have inputs", or D0.1 = No)
   00-direction.md         direction research: category, up to 5 competitors' look (intake 0.3e.1b)

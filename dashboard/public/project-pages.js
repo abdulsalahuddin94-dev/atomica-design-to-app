@@ -5,6 +5,7 @@
 
 const PROJECT_PAGES = [
   ["pipeline", "Pipeline", "i-pipe"],
+  ["research", "Research", "i-search"],
   ["plan", "Plan", "i-docs"],
   ["design", "Design", "i-phone"],
   ["review", "Review", "i-message"],
@@ -82,6 +83,7 @@ async function renderProjectPage(name, page) {
   if (page === "design") return drawDesign(main, p);
   if (page === "connect") return drawConnect(main, p);
   if (page === "backend") return drawBackend(main, p);
+  if (page === "research") return drawResearch(main, p);
   if (page === "plan") return drawPlan(main, p);
   if (page === "storybook") return drawStorybook(main, p);
   if (page === "github") return drawGithub(main, p);
@@ -1177,6 +1179,194 @@ async function drawConnect(main, p) {
   await load().catch((e) => { body.replaceChildren(el("p", { class: "p-empty" }, "Could not run the checks.")); showError(e); });
 }
 
+// ---------- Research: what the design rests on (Discover's Research/ files as tabs) ----------
+// Each file is a tab; evidence tags ([S4], [M1], [A]...) become coloured chips that name their source on hover,
+// personas become cards and the decision log becomes one card per decision (We believe / Wrong if). Read-only.
+const EVIDENCE = {
+  S: ["ev-s", "Source", "a published source"], M: ["ev-m", "Market", "a product we looked at"], I: ["ev-i", "Interview", "primary research"],
+  A: ["ev-a", "Assumption", "not backed by evidence yet"], Syn: ["ev-syn", "Synthetic", "AI-made, never counted as evidence"],
+};
+const EVIDENCE_EXTRA = { brief: ["ev-b", "Brief", "what you wrote in the product brief (Research/00-request.md)"] };
+function evidenceChips(root, sources = {}) {
+  const re = /\[(S|M|I|A|Syn|brief)(\d*)\]/g, has = /\[(S|M|I|A|Syn|brief)\d*\]/; // `has` without g: no lastIndex state
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (has.test(n.nodeValue) && !n.parentElement.closest("code,pre,a,.ev")) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+  const nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  for (const n of nodes) {
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    n.nodeValue.replace(re, (m, k, num, at) => {
+      frag.append(n.nodeValue.slice(last, at));
+      const [cls, label, what] = EVIDENCE[k] || EVIDENCE_EXTRA[k];
+      const id = k + num;
+      frag.append(el("span", { class: `ev ${cls}`, title: sources[id] ? `${id}: ${sources[id]}` : `${label}: ${what}` }, id));
+      last = at + m.length;
+      return m;
+    });
+    frag.append(n.nodeValue.slice(last));
+    n.replaceWith(frag);
+  }
+}
+// Nodes after `start` up to (not including) the next heading of the same level or higher.
+function sectionAfter(start) {
+  const lvl = +start.tagName[1], out = [];
+  for (let n = start.nextElementSibling; n && !(/^H[1-4]$/.test(n.tagName) && +n.tagName[1] <= lvl); n = n.nextElementSibling) out.push(n);
+  return out;
+}
+// "## Personas" (drawn as h3) with one "### ..." (h4) per persona -> a grid of cards. "- **Goal:** ..." items become rows.
+function personaCards(root) {
+  for (const h of [...root.querySelectorAll("h3")].filter((x) => /persona/i.test(x.textContent))) {
+    const parts = sectionAfter(h);
+    const heads = parts.filter((x) => x.tagName === "H4");
+    if (!heads.length) continue;
+    const grid = el("div", { class: "persona-grid" });
+    for (const ph of heads) {
+      const body = sectionAfter(ph);
+      const assumed = /\[A\]/.test(ph.textContent) || !!ph.querySelector(".ev-a");
+      ph.querySelectorAll(".ev").forEach((x) => x.remove());
+      const name = ph.textContent.replace(/^\s*\d+[.)]\s*/, "").trim();
+      const [title, role] = name.match(/^(.*?)\s*\((.*)\)\s*$/)?.slice(1) || [name, ""];
+      const rows = el("dl", {});
+      const rest = [];
+      for (const b of body) {
+        if (b.tagName === "UL") for (const li of b.children) {
+          const lab = li.firstElementChild?.tagName === "B" ? li.firstElementChild : null;
+          if (lab) { const k = lab.textContent.replace(/:\s*$/, ""); lab.remove(); rows.append(el("dt", {}, k), el("dd", { html: li.innerHTML.replace(/^\s*:?\s*/, "") })); }
+          else rest.push(li.cloneNode(true));
+        } else rest.push(b);
+      }
+      grid.append(el("article", { class: "persona" },
+        el("header", {}, el("span", { class: "avatar", "aria-hidden": "true" }, title.replace(/^the\s+/i, "").slice(0, 1).toUpperCase()),
+          el("div", {}, el("b", {}, title), role ? el("small", {}, role) : null),
+          assumed ? el("span", { class: "ev ev-a", title: "Proto persona: built from the brief and desk research, not interviews yet" }, "Assumption") : null),
+        rows, rest.length ? el("div", { class: "more" }, rest) : null));
+      body.forEach((b) => b.remove());
+      ph.remove();
+    }
+    h.after(grid);
+  }
+}
+// A table with ID and Bet columns (05-decisions) -> one card per decision.
+function decisionCards(root) {
+  for (const wrap of root.querySelectorAll(".tablewrap")) {
+    const th = [...wrap.querySelectorAll("thead th")].map((x) => x.textContent.trim().toLowerCase());
+    const col = (re) => th.findIndex((t) => re.test(t));
+    const [iId, iChoice, iWhy, iBet, iEv, iDate] = [/^id$/, /choice|decision/, /^why/, /^bet/, /evidence/, /date/].map(col);
+    if (iId < 0 || iBet < 0) continue;
+    const grid = el("div", { class: "decision-grid" });
+    for (const tr of wrap.querySelectorAll("tbody tr")) {
+      const td = [...tr.children];
+      const cell = (i) => (i >= 0 && td[i] ? td[i].innerHTML : "");
+      const bet = cell(iBet);
+      const m = bet.match(/^([\s\S]*?);?\s*wrong if\s+([\s\S]*)$/i);
+      grid.append(el("article", { class: "decision" },
+        el("header", {}, el("span", { class: "id" }, td[iId].textContent.trim()), el("b", { html: cell(iChoice) }), iDate >= 0 ? el("small", {}, td[iDate].textContent.trim()) : null),
+        iWhy >= 0 && cell(iWhy) ? el("p", { class: "why", html: cell(iWhy) }) : null,
+        m ? el("dl", { class: "bet" }, el("dt", {}, "We believe"), el("dd", { html: m[1].replace(/^\s*we believe\s*/i, "") }), el("dt", { class: "wrong" }, "Wrong if"), el("dd", { html: m[2] }))
+          : el("p", { class: "note", html: bet }),
+        iEv >= 0 && cell(iEv) ? el("p", { class: "evidence", html: `Evidence: ${cell(iEv)}` }) : null));
+    }
+    wrap.replaceWith(grid);
+  }
+}
+// New research after Discover (steps/discover.md 17.8c): files and notes go to Inputs/Research, then a conversation
+// compares them with the research and asks one question per new or conflicting finding before any file changes.
+const RESEARCH_PROMPT = (p, files) => `New research was added to "${p}" (My Projects/${p}): ${files.map((f) => `Inputs/Research/${f}`).join(", ")}. Follow Design_System_Intake_Skill/steps/discover.md section 17.8c: read each file, compare it with Research/ and Planning/, show the findings table (confirms, new, conflicts, hits a bet), then ask me one question per new or conflicting finding before changing any research file, and list what it touches in the IA, flows and screens.`;
+function addResearch(p, onDone) {
+  const dlg = el("dialog", { class: "ask research-add" });
+  const list = el("ul", { class: "file-list" });
+  const picked = [];
+  const pick = el("input", { type: "file", multiple: true, hidden: true, onchange: () => {
+    for (const f of pick.files) {
+      if (f.size > 50 * 1048576) { toast(`${f.name} is over 50 MB; copy it into Inputs/Research by hand.`); continue; }
+      picked.push(f);
+      const row = el("li", {}, el("span", { class: "fname" }, f.name),
+        el("button", { type: "button", class: "ghost sm", "aria-label": `Remove ${f.name}`, onclick: () => { picked.splice(picked.indexOf(f), 1); row.remove(); } }, icon("i-x")));
+      list.append(row);
+    }
+    pick.value = "";
+  } });
+  const notes = el("textarea", { rows: 6, dir: "auto", placeholder: "Meeting notes, an interview summary or a finding, e.g. \"Call with 3 home-care centers: all want to set their own prices per area.\"" });
+  const ok = el("button", { type: "button", class: "primary" }, "Add and review in chat");
+  const read = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+  ok.onclick = async () => {
+    const text = notes.value.trim();
+    if (!picked.length && !text) { toast("Add a file or write the notes first."); return; }
+    ok.disabled = true; ok.textContent = "Adding…";
+    const added = [];
+    const url = `/api/projects/${encodeURIComponent(p.name)}/inputs`;
+    try {
+      for (const f of picked) added.push((await api(url, { kind: "Research", name: f.name, data: await read(f) })).name);
+      if (text) {
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+        const data = await read(new Blob([`# Notes added ${new Date().toISOString().slice(0, 10)}\n\n${text}\n`], { type: "text/markdown" }));
+        added.push((await api(url, { kind: "Research", name: `notes-${stamp}.md`, data })).name);
+      }
+    } catch (e) { showError(e); ok.disabled = false; ok.textContent = "Add and review in chat"; return; }
+    dlg.close(); dlg.remove(); onDone?.();
+    start({ prompt: RESEARCH_PROMPT(p.name, added), project: p.name, title: `Research: ${added.length === 1 ? added[0] : `${added.length} new files`}` }).catch(showError);
+  };
+  dlg.append(el("div", { class: "ask-form" },
+    el("h3", {}, "Add research"),
+    el("p", { class: "muted" }, "Interviews, survey results, meeting notes, a competitor you found. Claude compares it with the research, shows what it confirms, adds or contradicts, and asks you about each new or conflicting point before any file changes."),
+    el("div", { class: "research-drop" }, el("button", { type: "button", class: "ghost sm", onclick: () => pick.click() }, icon("i-upload"), "Choose files"), pick, el("span", { class: "muted small" }, "PDF, Word, text, spreadsheets, images")),
+    list,
+    el("label", { class: "small" }, "Notes or a finding (optional)", notes),
+    el("div", { class: "ask-buttons" }, el("button", { type: "button", class: "ghost", onclick: () => { dlg.close(); dlg.remove(); } }, "Cancel"), ok)));
+  document.body.append(dlg);
+  dlg.showModal();
+  // drag and drop anywhere on the dialog
+  dlg.addEventListener("dragover", (e) => { e.preventDefault(); dlg.classList.add("over"); });
+  dlg.addEventListener("dragleave", () => dlg.classList.remove("over"));
+  dlg.addEventListener("drop", (e) => { e.preventDefault(); dlg.classList.remove("over"); const dt = new DataTransfer(); for (const f of e.dataTransfer.files) dt.items.add(f); pick.files = dt.files; pick.onchange(); });
+}
+async function drawResearch(main, p) {
+  const enc = encodeURIComponent(p.name);
+  const st = await api(`/api/project/${enc}/research`).catch((e) => { showError(e); return null; });
+  if (!st) { main.append(el("p", { class: "p-empty" }, "Could not read the Research folder.")); return; }
+  const total = {};
+  for (const d of st.docs) for (const [k, n] of Object.entries(d.tags)) total[k] = (total[k] || 0) + n;
+  main.append(head(p, "Research", "What the design rests on: the brief, the market, the users and the decisions.", [
+    el("button", { class: "ghost sm", type: "button", onclick: async () => { toast((await copyText(st.folder)) ? `Copied: ${st.folder}` : st.folder); } }, icon("i-copy"), "Copy folder path"),
+    st.exists ? el("button", { class: "primary sm", type: "button", onclick: () => addResearch(p) }, icon("i-plus"), "Add research") : null]));
+  if (!st.exists) {
+    main.append(el("div", { class: "p-empty plan-none" },
+      el("p", {}, el("b", {}, "No research yet.")),
+      el("p", { class: "small" }, "The Discover stage writes it after the intake: the brief, desk and market research, users and journeys, then the decisions the design follows. Every claim carries its evidence."),
+      el("button", { class: "primary sm", type: "button", onclick: () => start({ prompt: PROMPTS.project(p.name), project: p.name, title: p.title }).catch(showError) }, icon("i-message"), "Continue in chat")));
+    return;
+  }
+  const legend = el("div", { class: "ev-legend" }, Object.entries(EVIDENCE).map(([k, [cls, label, what]]) =>
+    el("span", { title: what }, el("span", { class: `ev ${cls}` }, k), ` ${label}`, total[k] ? el("b", {}, ` ${total[k]}`) : el("span", { class: "muted" }, " 0"))));
+  const tabs = el("div", { class: "p-seg research-tabs", role: "tablist" });
+  const doc = el("article", { class: "sheet plan-doc research-doc" });
+  const files = el("aside", { class: "sheet research-inputs" },
+    el("h3", {}, "Your files"),
+    el("p", { class: "muted small" }, "In Inputs/Research. Add more with Add research: Claude checks them against the research and asks before changing it."),
+    st.inputs.length ? el("ul", {}, st.inputs.map((f) => el("li", {}, el("span", { class: "mono" }, f.name), el("small", { class: "muted" }, ` ${fmtDate(f.mtime).slice(0, 10)}`)))) : el("p", { class: "muted small" }, "None yet."));
+  main.append(legend, tabs, el("div", { class: "research" }, doc, files));
+  const key = `researchTab:${p.name}`;
+  let cur = null;
+  try { cur = localStorage.getItem(key); } catch {}
+  if (!st.docs.some((d) => d.file === cur)) cur = st.docs[0].file;
+  async function show(file) {
+    cur = file;
+    try { localStorage.setItem(key, file); } catch {}
+    tabs.replaceChildren(...st.docs.map((d) => el("button", { type: "button", role: "tab", class: d.file === file ? "on" : null, "aria-selected": String(d.file === file), title: d.title, onclick: () => show(d.file) }, d.tab)));
+    let d;
+    try { d = await api(`/api/project/${enc}/research-file?f=${encodeURIComponent(file)}`); } catch (e) { showError(e); return; }
+    if (cur !== file) return;
+    const md = el("div", { class: "md", dir: "auto", html: markdown(d.body) });
+    evidenceChips(md, st.sources);
+    personaCards(md);
+    decisionCards(md);
+    doc.replaceChildren(md, el("div", { class: "p-actions" },
+      el("button", { class: "ghost sm", type: "button", onclick: async () => { toast((await copyText(d.path)) ? `Copied: ${d.path}` : d.path); } }, icon("i-copy"), "Copy file path")));
+    drawDiagrams(doc);
+  }
+  show(cur);
+}
+
 // ---------- Plan: Planning/ steps, documents and the three light checkpoints ----------
 const PLAN_PROMPTS = {
   start: (p) => `Plan the next work of "${p}" (My Projects/${p}) before anything is built: read its Inputs (PRD, research, meeting notes, screenshots) and write the Planning/ folder, one NN-<step>.md per step (00 Input digest, 01 Users and jobs, 02 Information architecture, 03 Flows, 04 Screen specs, 05 Gaps and plan, 06 Usability pre-check), each with front matter "status: draft | waiting | done". If there is no PRD, draft one from a short brief and mark every assumption. Stop at the three checkpoints (02, 03, 05) with "status: waiting" for my approval. Screen specs use only DS components; missing ones are DS gaps.`,
@@ -1231,7 +1421,7 @@ async function drawPlan(main, p) {
           if (t) start({ prompt: PLAN_PROMPTS.change(p.name, d.name, t), project: p.name, title: `Plan: ${d.name}` }).catch(showError);
         } }, icon("i-message"), "Ask for changes"),
         el("button", { class: "ghost sm", type: "button", onclick: async () => { toast((await copyText(d.path)) ? `Copied: ${d.path}` : d.path); } }, icon("i-copy"), "Copy file path"))].filter(Boolean));
-    drawDiagrams(doc);
+    drawDiagrams(doc, { onEdit: (n) => openCanvas(p, file, n, () => { if (open === file) showDoc(file); }) });
   }
 
   drawList();
