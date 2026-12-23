@@ -1333,6 +1333,9 @@ function renderChat(id, mount) {
     if (!span) return;
     const figma = /figma|figcli|semantic|primitive|variable|component|frame|screen|style/i.test(doing.text);
     span.textContent = doing.text ? `${figma ? "Working in Figma" : "Working"}: ${doing.text} · ${fmtFor(Date.now() - doing.at)}` : (doing.at ? `Thinking · ${fmtFor(Date.now() - doing.at)}` : "");
+    // the same line under the message box, so it shows in the wizard view and when the log is scrolled up
+    const line = $("#status-line");
+    if (line && state.busy && !state.pending.size && !state.limit && span.textContent) line.textContent = span.textContent;
   };
   const doingTimer = setInterval(paintDoing, 1000);
   current.cleanup = () => { document.removeEventListener("visibilitychange", clearAttention); document.title = baseTitle; clearInterval(doingTimer); };
