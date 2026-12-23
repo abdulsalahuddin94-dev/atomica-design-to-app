@@ -1101,8 +1101,17 @@ function renderChat(id, mount) {
     if (/^checkpoint\s*4/.test(n) || n.startsWith("live prototype")) return "proto";
     if (n.startsWith("backend")) return "backend";
     if (n.startsWith("handoff")) return "handoff";
-    if (n.startsWith("storybook")) return "finish";
+    if (n.startsWith("storybook") || n.startsWith("audit") || n.startsWith("finish")) return "finish";
     return "intake";
+  };
+  // The project's recorded stage (Project_Brief / CHANGELOG, as on the project card). A resumed conversation ("Continue")
+  // asks one Intake question first and then works on without progress lines, so the bar would stay on Intake; it never
+  // shows an earlier stage than the project is at (Abdul, Sanad test 2026-12-23).
+  const projectStage = () => {
+    const p = projects.find((x) => x.name === state.session?.project);
+    if (!p) return null;
+    const STG = stagesOf(p), at = stageIndex(p, STG);
+    return at >= 0 ? STG[at] : null;
   };
   const wizKey = `wizard:${id}`;
   let wizFocus = true;
@@ -1128,7 +1137,11 @@ function renderChat(id, mount) {
     wiz.on = true;
     if (step.n || !wiz.step) wiz.step = step;
     wizBar.hidden = false;
-    const s = wiz.step;
+    let s = wiz.step;
+    const projName = projectStage();
+    const stepIdx = WIZ_STAGES.findIndex(([k]) => k === stageOf(s.raw || s.name));
+    const projIdx = projName ? WIZ_STAGES.findIndex(([k]) => k === stageOf(projName)) : -1;
+    if (projIdx > stepIdx) s = { name: projName, raw: projName, text: projName, n: null, total: null };
     wizBar.querySelector(".wiz-label").textContent = s.n ? `${s.name} · step ${s.n} of ${s.total}` : s.text;
     const pct = s.n && s.total ? Math.min(100, Math.round((s.n / s.total) * 100)) : 0;
     const track = wizBar.querySelector(".wiz-track");
@@ -1138,6 +1151,8 @@ function renderChat(id, mount) {
     wizBar.querySelectorAll(".wiz-stages li").forEach((li, i) => { li.classList.toggle("on", i === cur); li.classList.toggle("done", i < cur); });
     if (!wiz.scopeAsked && state.session?.project) {
       wiz.scopeAsked = true;
+      // fresh project data (the stage may have moved since the list was loaded), then redraw the bar once
+      api("/api/projects").then((r) => { projects = r.projects; if (wiz.step) wizStep(wiz.step); }).catch(() => {});
       api(`/api/project/${encodeURIComponent(state.session.project)}/overview`).then((r) => wizScope(r.overview?.scope)).catch(() => {});
     }
     wizMark();
