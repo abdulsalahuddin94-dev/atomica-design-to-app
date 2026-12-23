@@ -99,6 +99,27 @@ function unsynced(changelog) {
   return (changelog.match(/^\s*-\s*Storybook synced:\s*no\b/gim) || []).length;
 }
 
+// A short line about the product for the project's side panel: the first sentences of "The idea" in Research/00-brief.md,
+// else the first paragraph of Research/00-request.md (Discover writes both). Plain text, about 240 characters at most.
+function projectAbout(folder, brief = "") {
+  const clean = (t) => t.replace(/\[[A-Z]+\d*\]/g, "").replace(/[*_`]/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\s+/g, " ").trim();
+  const firstPara = (md, heading) => {
+    let body = md;
+    if (heading) { const m = md.match(new RegExp(`^##\\s+${heading}\\s*$([\\s\\S]*?)(?=^##\\s|(?![\\s\\S]))`, "mi")); if (!m) return ""; body = m[1]; }
+    return (body.split(/\n\s*\n/).map((x) => x.trim()).find((x) => x && !/^(#|\||>|-|\*|Sources?:|Intake|```)/.test(x)) || "");
+  };
+  const text = clean(firstPara(readText(path.join(folder, "Research", "00-brief.md")), "The idea") || firstPara(readText(path.join(folder, "Research", "00-request.md"))));
+  if (!text) {
+    // No Discover research: the industry from the intake (3.4), when one was given.
+    const ind = briefLine(brief, "Industry").replace(/\s*\(.*$/, "").trim();
+    return ind && !/^(skipped|no industry|-|<)/i.test(ind) ? `Industry: ${ind}` : "";
+  }
+  if (text.length <= 240) return text;
+  const cut = text.slice(0, 240);
+  const end = cut.lastIndexOf(". ");
+  return end > 80 ? cut.slice(0, end + 1) : cut.replace(/[\s,:;]+\S*$/, "") + "…";
+}
+
 // Project links: project-api.mjs > projectLinks (from the project's own config).
 const links = projectLinks;
 
@@ -125,6 +146,7 @@ function listProjects() {
       platform: briefLine(brief, "Platform").split("->")[0].trim(),
       phase: briefLine(brief, "Phase"),
       next: briefLine(brief, "Next step \\(the next session starts here, Intake section 0c\\)") || briefLine(brief, "Next step"),
+      about: projectAbout(folder, brief),
       last: latestChange(changelog),
       unsynced: unsynced(changelog),
       team: String(status.collaboration || "").toLowerCase() === "team",

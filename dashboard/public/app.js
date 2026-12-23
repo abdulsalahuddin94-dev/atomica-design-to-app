@@ -1357,7 +1357,19 @@ function renderChat(id, mount) {
     const p = projects.find((x) => x.name === session.project);
     $("#side-kicker").textContent = p ? `${jobNo(projects.indexOf(p))} · ${p.platform || p.name}` : "Conversation";
     $("#side-title").textContent = p ? p.title : session.title;
-    $("#side-meta").textContent = p && p.next ? `Next: ${p.next}` : "";
+    // A short line about the product, then the next step in three lines with See more; the full decisions and details
+    // live on the project pages (Pipeline, Research, Plan), linked here (Abdul, Sanad test 2026-12-23).
+    $("#side-about").textContent = p?.about || "";
+    $("#side-about").hidden = !p?.about;
+    const nextBox = $("#side-next"), meta = $("#side-meta"), more = $("#side-more");
+    nextBox.hidden = !p?.next;
+    meta.textContent = p?.next || "";
+    meta.classList.add("clamp-next");
+    more.textContent = "See more";
+    more.hidden = true;
+    requestAnimationFrame(() => { more.hidden = meta.scrollHeight <= meta.clientHeight + 2; });
+    more.onclick = () => { const open = meta.classList.toggle("clamp-next"); more.textContent = open ? "See more" : "See less"; };
+    if (p) $("#side-details").href = `#/project/${encodeURIComponent(p.name)}/pipeline`;
     $("#side-track").replaceChildren(...(p ? [track(p)] : []));
     $("#side-links").replaceChildren(...(p ? p.links.map(linkChip) : []));
     const inputsBtn = $("#add-inputs");
