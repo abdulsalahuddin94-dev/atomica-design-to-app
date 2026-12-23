@@ -1333,6 +1333,9 @@ function renderChat(id, mount) {
     if (!span) return;
     const figma = /figma|figcli|semantic|primitive|variable|component|frame|screen|style/i.test(doing.text);
     span.textContent = doing.text ? `${figma ? "Working in Figma" : "Working"}: ${doing.text} · ${fmtFor(Date.now() - doing.at)}` : (doing.at ? `Thinking · ${fmtFor(Date.now() - doing.at)}` : "");
+    // the same line under the message box, so it shows in the wizard view and when the log is scrolled up
+    const line = $("#status-line");
+    if (line && state.busy && !state.pending.size && !state.limit && span.textContent) line.textContent = span.textContent;
   };
   const doingTimer = setInterval(paintDoing, 1000);
   current.cleanup = () => { document.removeEventListener("visibilitychange", clearAttention); document.title = baseTitle; clearInterval(doingTimer); };
@@ -1354,7 +1357,19 @@ function renderChat(id, mount) {
     const p = projects.find((x) => x.name === session.project);
     $("#side-kicker").textContent = p ? `${jobNo(projects.indexOf(p))} · ${p.platform || p.name}` : "Conversation";
     $("#side-title").textContent = p ? p.title : session.title;
-    $("#side-meta").textContent = p && p.next ? `Next: ${p.next}` : "";
+    // A short line about the product, then the next step in three lines with See more; the full decisions and details
+    // live on the project pages (Pipeline, Research, Plan), linked here (Abdul, Sanad test 2026-12-23).
+    $("#side-about").textContent = p?.about || "";
+    $("#side-about").hidden = !p?.about;
+    const nextBox = $("#side-next"), meta = $("#side-meta"), more = $("#side-more");
+    nextBox.hidden = !p?.next;
+    meta.textContent = p?.next || "";
+    meta.classList.add("clamp-next");
+    more.textContent = "See more";
+    more.hidden = true;
+    requestAnimationFrame(() => { more.hidden = meta.scrollHeight <= meta.clientHeight + 2; });
+    more.onclick = () => { const open = meta.classList.toggle("clamp-next"); more.textContent = open ? "See more" : "See less"; };
+    if (p) $("#side-details").href = `#/project/${encodeURIComponent(p.name)}/pipeline`;
     $("#side-track").replaceChildren(...(p ? [track(p)] : []));
     $("#side-links").replaceChildren(...(p ? p.links.map(linkChip) : []));
     const inputsBtn = $("#add-inputs");
@@ -1591,7 +1606,16 @@ function renderChat(id, mount) {
     const multi = e.questions.some((q) => q.multiSelect) || e.questions.length > 1;
     const submit = () => {
       for (const q of e.questions) if (!answers[q.question]) return;
-      api(`/api/sessions/${id}/answer`, { requestId: e.requestId, answers }).catch(showError);
+      const sent = api(`/api/sessions/${id}/answer`, { requestId: e.requestId, answers });
+      sent.catch(showError);
+      // End of a phase: "Start <phase> in a new conversation" opens a fresh conversation on the same project (the dashboard
+      // note in server.mjs tells Claude to ask this instead of sending the user to /clear in a terminal).
+      const fresh = Object.values(answers).some((a) => /^start\b.*\bnew conversation\b/i.test(String(a)));
+      const proj = state.session?.project;
+      if (fresh && proj) sent.then(() => {
+        const p = projects.find((x) => x.name === proj);
+        return start({ prompt: PROMPTS.project(proj), project: proj, title: p?.title || proj });
+      }).catch(showError);
     };
     for (const q of e.questions) {
       const box = el("div", { class: "q" }, el("h4", { dir: "auto" }, withTerms(q.question)));

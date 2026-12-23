@@ -44,6 +44,9 @@ const PROJECTS = findProjects();
 // Projects outside this checkout: every conversation may read and write there (project data only), and is told so.
 const PROJECTS_OUTSIDE = path.relative(ROOT, PROJECTS).startsWith("..");
 const PROJECTS_NOTE = PROJECTS_OUTSIDE ? `Project folders ("My Projects/<Project>") are in ${PROJECTS}, outside this working folder; read and write project data there. Do not change any other file outside this working folder (the main checkout's workflow files and its master branch stay as they are). The workflow's tools and skills are the ones in this working folder.` : "";
+// Every dashboard conversation is told where it runs, so it never sends the user to a terminal for what the dashboard does
+// itself (Abdul, Sanad test 2026-12-23: "type /clear" at the end of a phase).
+const DASHBOARD_NOTE = `You are running inside the Atomica dashboard (a browser window), not a terminal. The user cannot type /clear or other slash commands of the terminal here. When a phase ends and a new session is due (Design_System_Intake_Skill "One phase per session"), write the handoff as usual, then ask with AskUserQuestion: "Start <next phase> in a new conversation (Recommended)" (description: the dashboard opens a fresh conversation on this project; it resumes from the project files) / "Stay in this conversation". The dashboard opens the new conversation itself when that option is picked; never tell the user to open a terminal or type /clear.`;
 const PUBLIC = path.join(HERE, "public");
 const STATE = path.join(ROOT, ".claude", ".state");
 const HISTORY = path.join(STATE, "dashboard-sessions.json");
@@ -99,6 +102,27 @@ function unsynced(changelog) {
   return (changelog.match(/^\s*-\s*Storybook synced:\s*no\b/gim) || []).length;
 }
 
+// A short line about the product for the project's side panel: the first sentences of "The idea" in Research/00-brief.md,
+// else the first paragraph of Research/00-request.md (Discover writes both). Plain text, about 240 characters at most.
+function projectAbout(folder, brief = "") {
+  const clean = (t) => t.replace(/\[[A-Z]+\d*\]/g, "").replace(/[*_`]/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\s+/g, " ").trim();
+  const firstPara = (md, heading) => {
+    let body = md;
+    if (heading) { const m = md.match(new RegExp(`^##\\s+${heading}\\s*$([\\s\\S]*?)(?=^##\\s|(?![\\s\\S]))`, "mi")); if (!m) return ""; body = m[1]; }
+    return (body.split(/\n\s*\n/).map((x) => x.trim()).find((x) => x && !/^(#|\||>|-|\*|Sources?:|Intake|```)/.test(x)) || "");
+  };
+  const text = clean(firstPara(readText(path.join(folder, "Research", "00-brief.md")), "The idea") || firstPara(readText(path.join(folder, "Research", "00-request.md"))));
+  if (!text) {
+    // No Discover research: the industry from the intake (3.4), when one was given.
+    const ind = briefLine(brief, "Industry").replace(/\s*\(.*$/, "").trim();
+    return ind && !/^(skipped|no industry|-|<)/i.test(ind) ? `Industry: ${ind}` : "";
+  }
+  if (text.length <= 240) return text;
+  const cut = text.slice(0, 240);
+  const end = cut.lastIndexOf(". ");
+  return end > 80 ? cut.slice(0, end + 1) : cut.replace(/[\s,:;]+\S*$/, "") + "…";
+}
+
 // Project links: project-api.mjs > projectLinks (from the project's own config).
 const links = projectLinks;
 
@@ -125,6 +149,7 @@ function listProjects() {
       platform: briefLine(brief, "Platform").split("->")[0].trim(),
       phase: briefLine(brief, "Phase"),
       next: briefLine(brief, "Next step \\(the next session starts here, Intake section 0c\\)") || briefLine(brief, "Next step"),
+      about: projectAbout(folder, brief),
       last: latestChange(changelog),
       unsynced: unsynced(changelog),
       team: String(status.collaboration || "").toLowerCase() === "team",
@@ -668,7 +693,11 @@ function runQuery(s, resume) {
     prompt: s.inbox,
     options: {
       cwd: ROOT,
-      ...(PROJECTS_OUTSIDE ? { additionalDirectories: [PROJECTS], systemPrompt: { type: "preset", preset: "claude_code", append: PROJECTS_NOTE } } : {}),
+      // Unchanged prompt otherwise: the SDK's default (empty) system prompt, now holding the dashboard note; projects kept
+      // outside the working folder keep the Claude Code preset with both notes appended.
+      ...(PROJECTS_OUTSIDE
+        ? { additionalDirectories: [PROJECTS], systemPrompt: { type: "preset", preset: "claude_code", append: `${DASHBOARD_NOTE}\n\n${PROJECTS_NOTE}` } }
+        : { systemPrompt: DASHBOARD_NOTE }),
       settingSources: ["user", "project", "local"],
       includePartialMessages: true,
       abortController: s.abort,

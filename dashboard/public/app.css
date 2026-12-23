@@ -293,8 +293,9 @@ a.chip:hover{border-color:var(--cyan);color:var(--cyan-ink)}
 .side-head{padding:16px;display:grid;gap:6px;margin:0 9px}
 .side-kicker{font:600 11px var(--mono);color:var(--ink-3);letter-spacing:.04em;order:2}
 .side-head h2{order:1}
-.side-head .note{order:3}
-.side-head #side-track{order:4}
+.side-head .side-about{order:3}
+.side-head .side-next{order:4}
+.side-head #side-track{order:5}
 .side h2{font-size:21px;font-weight:700;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .side .track{margin-top:8px}
 .side .track li span{display:none}
@@ -809,7 +810,9 @@ dialog.annot .foot{display:flex;gap:8px;justify-content:flex-end}
 .wiz-label{font:600 12.5px var(--mono);letter-spacing:.04em;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .wiz-track{height:6px;border-radius:999px;background:var(--sheet-2);box-shadow:inset 0 0 0 1px var(--rule);overflow:hidden}
 .wiz-track i{display:block;height:100%;width:0;background:var(--cyan);border-radius:inherit;transition:width .35s ease}
-.log.wizard>:not(.wiz-keep){display:none}
+.log.wizard>:not(.wiz-keep):not(.typing){display:none}
+/* the working line stays in the wizard view too (it is added after the view was marked) */
+.log.wizard>.typing{margin-top:8px}
 .log.wizard{justify-content:flex-start;padding-top:32px}
 .log.wizard>.wiz-keep.msg.claude{max-width:780px}
 .wiz-input .wiz-field{display:grid;gap:6px}
@@ -843,3 +846,13 @@ button.live-badge:hover{border-color:var(--ink-3)}
 .live-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--rule-2);border-radius:var(--r);background:var(--sheet);padding:10px 14px;margin:0 0 14px}
 .live-banner .t{flex:1;min-width:220px}
 @media (prefers-reduced-motion:reduce){.live-badge .pulse,.live-banner .pulse{animation:none}}
+
+/* Chat side panel: a short line about the product, then Next in three lines with See more (details on the project pages) */
+.side-about{margin:4px 0 6px;font-size:14px;line-height:1.5;color:var(--ink);display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.side-next{display:grid;gap:4px;margin:0 0 8px}
+.side-next>b{order:1}.side-next>.note{order:2}.side-next>.side-next-actions{order:3}
+.side-next>b{font:600 11.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.side-next .note{margin:0}
+.side-next .clamp-next{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.side-next-actions{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
+.side-next-actions .link{font-size:13px}
