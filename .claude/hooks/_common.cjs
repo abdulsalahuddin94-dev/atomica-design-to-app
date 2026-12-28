@@ -34,15 +34,18 @@ const WRITE = new RegExp(
 );
 
 // Code that a FigCli Bash command sends to Figma: the inline eval string, plus the script of
-// `eval --file <path>` (resolved against the command's cwd and the Root).
+// `eval --file <path>` / `eval -f <path>` (resolved against the command's cwd and the Root). When the same
+// command also writes that script (a heredoc), the file on disk is still the old one, so the command's
+// own text is checked too.
 function figcliCode(cmd, cwd) {
   let code = "";
-  const file = cmd.match(/\beval\s+--file\s+("([^"]+)"|'([^']+)'|(\S+))/);
+  const file = cmd.match(/\beval\s+(?:--file|-f)\s+("([^"]+)"|'([^']+)'|(\S+))/);
   if (file) {
     const f = file[2] || file[3] || file[4];
     for (const base of [cwd || process.cwd(), ROOT]) {
       try { code = fs.readFileSync(path.resolve(base, f), "utf8"); break; } catch (e) { /* try next */ }
     }
+    if (/<</.test(cmd)) code += "\n" + cmd;
   } else {
     const inline = cmd.match(/\beval\s+([\s\S]*)$/);
     if (inline) code = inline[1].replace(/^\s*["']|["']\s*$/g, "");

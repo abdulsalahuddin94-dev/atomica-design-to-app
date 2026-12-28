@@ -50,7 +50,7 @@ function main() {
       // FigCli Yolo: `node src/index.js eval "<code>"` or `... eval --file <script>`. Anything else: not Figma.
       const cmd = String(ti.command || "");
       if (!/index\.js["']?\s+eval\b/.test(cmd)) return 0;
-      const file = cmd.match(/--file\s+("([^"]+)"|'([^']+)'|(\S+))/);
+      const file = cmd.match(/\beval\s+(?:--file|-f)\s+("([^"]+)"|'([^']+)'|(\S+))/);
       if (file) {
         try { code = fs.readFileSync(path.resolve(data.cwd || ".", file[2] || file[3] || file[4]), "utf8"); }
         catch (e) { code = cmd; }
