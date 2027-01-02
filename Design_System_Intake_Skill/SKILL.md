@@ -141,7 +141,7 @@ Trials ran one session per project (470-650 turns, context up to 690K tokens, re
 | 15 | `steps/team.md` | 0.3d = Team, 0.0 = Join a team project, or a picked project has `collaboration` = team |
 | 14 (optional) | `steps/figma-comments.md` | only when the user asks to read a file's Figma comments or act on them; never offered or asked |
 
-- The platform Main Skill loads after 1.1 / 1.2. The Figma skills (figma-use, figma-generate-library, figma-generate-design, ui-ux-pro-max) load at the first Figma build step of a session, never during the intake questions; load each once per session.
+- The platform Main Skill loads after 1.1 / 1.2. The Figma skills (figma-use, figma-generate-library, figma-generate-design, ui-ux-pro-max) load at the first Figma build step of a session, never during the intake questions; load each once per session. **Impeccable loads before the first screen write of every session that builds or changes screens** (enforced by the design gate hook, `steps/screens.md` 7e).
 - Read the knowledge base before Figma: names, keys and values come from `data/tokens.json` and `data/component-registry.json`. Re-read Figma only for what the files do not hold, or when `CHANGELOG.md` shows a Figma change after the last export.
 
 **One phase per session.** Phases: Intake (ends at the approved Intake Summary), Discover (projects with screens: Research, then Planning; Light is one session, `steps/discover.md`), Foundation, Components (one session per group if the set is large), Screens (one flow, or up to 3 screens, per session), Live prototype (All the way, `steps/live-prototype.md`), Storybook. At the end of each phase:

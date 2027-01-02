@@ -12,10 +12,13 @@
 //                                  (`audits/*fidelity*.md`, tools/fidelity_diff.py) scores >= 98%;
 //                                - after DS file changes, once per project per session: ask the user to
 //                                  Publish the library and Accept updates in its Design files.
+//                                - design gate: screens changed with no Impeccable critique saved after the
+//                                  last write (design_gate.cjs).
 // Each gate blocks at most once per batch of new Figma writes, so a turn never loops.
 const fs = require("fs");
 const path = require("path");
 const { readInput, WRITE, figcliCode } = require("./_common.cjs");
+const design = require("./design_gate.cjs");
 const { PROJECTS, targetOf, projectFor } = require("./_projects.cjs");
 
 const STATE = path.join(__dirname, "..", ".state");
@@ -111,6 +114,10 @@ function main() {
       s.dsChanged = s.dsChanged || {};
       s.dsChanged[project.folder] = s.dsChanged[project.folder] || now;
     }
+    if (design.applies(project, code)) {
+      s.design = s.design || {};
+      s.design.writes = Object.assign({}, s.design.writes, { [project.folder]: now });
+    }
     if ((project && project.role === "screens" && project.codeToDesign) || s.fidelityTools) {
       s.screens = s.screens || { since: now, folders: [] };
       s.screens.lastWrite = now;
@@ -142,6 +149,11 @@ function main() {
           `--out <project>/audits/<date>-fidelity-<screen>.md) and fix until it scores ${MIN_FIDELITY}% or more. ` +
           "Differences the user accepted go in audits/<screen>-accepted.json with who and why, and the report is re-run with --accept <that file> (it then prints \"- Explained: N\"). If this turn only asks the user something, say the screen is not done yet and why.");
       }
+    }
+    const open = design.uncritiqued(s).filter((f) => s.design.writes[f] > (s.design.blockedAt || 0));
+    if (open.length) {
+      s.design.blockedAt = now;
+      reasons.push(design.CRITIQUE(open) + " If this turn only asks the user something, say the screen is not finished yet.");
     }
     const pending = Object.keys(s.dsChanged || {}).filter((f) => !(s.reminded || {})[f]);
     if (pending.length) {

@@ -43,6 +43,7 @@ function projectFor(target) {
   // exact name or key first, then a part of the name (FIGMA_FILE may hold only a part only that file has)
   for (const exact of [true, false]) {
     const hit = (f) => f && ((target.key && f.file_key === target.key) ||
+      (target.name && f.figma_file_match === target.name) ||
       (target.name && f.name && (exact ? f.name === target.name : f.name.includes(target.name))));
     for (const { d, folder, s } of all) {
       const fig = s.figma || {};

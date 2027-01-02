@@ -4,6 +4,10 @@ Every mistake Abdul reports or a check finds gets one entry here in the session 
 
 Teammates share their lessons through `/contribute` (`CONTRIBUTING.md`); an entry lands here only after Abdul accepts it, marked `(contributed by <login>)`.
 
+## Greenfield screens looked generic: design skills and references were skipped (2026-12-28)
+1. **Abdul called the first five directions of a test project "AI slop".** Cause: the sessions read "Impeccable leads the design" and never loaded it, no step told Claude to find references, and directions were not allowed to differ in tokens, so all five shared one look. Rule: a rule that decides quality is enforced by a hook, not only written; references come before the first direction; directions differ in look. Check: `node --test tools/tests/design_gate.test.mjs`.
+2. **The Figma quality checks did not run on `eval -f <script>`, nor on a script written by a heredoc in the same command, nor on a Design file addressed by its `figma_file_match`.** Cause: the hooks knew only `--file`, read the old file from disk, and matched `FIGMA_FILE` to the file name only. Rule: a hook that reads a command is tested with the exact commands from real session logs. Check: same test file.
+
 ## Plan page could not show Discover's IA and flows (2026-12-16)
 1. **Abdul asked where to see the sitemap and user flows; the Plan page put Sanad's IA under "Usability pre-check" and showed no flows.** Cause: the Plan page was built for the older Planning numbering (02 IA, 03 Flows); Discover later wrote `06-ia.md` and `07-flows/<flow>.md`, and Mermaid diagrams showed as code text. Rule: when a step starts writing files in a new place or format, the dashboard page that shows them is updated in the same change; diagrams in Planning files are Mermaid blocks, drawn on the Plan page. Check: `node --test tools/tests/plan_discover.test.mjs`.
 

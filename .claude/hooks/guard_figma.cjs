@@ -11,11 +11,13 @@
 //   verify, check, snapshot, daemon status/restart, --version); any other FigCli command is denied.
 // - quality (figma_quality.cjs): raw colors / fonts, default layer names, screen size floor, hover on
 //   mobile; denied before the script runs unless the script says `// allow: <rule> <reason>`.
+// - design (design_gate.cjs): writes to a project's Design file need Impeccable, a design plan and references.
 // Reads the rules at run time, so editing rules.json changes what is enforced.
 const fs = require("fs");
 const path = require("path");
 const { readInput, WRITE: ANY_WRITE, figcliCode } = require("./_common.cjs"); // broad write-API pattern
 const quality = require("./figma_quality.cjs");
+const design = require("./design_gate.cjs");
 const { targetOf } = require("./_projects.cjs");
 
 const ROOT = path.join(__dirname, "..", "..");
@@ -95,8 +97,11 @@ function main() {
   }
   if (ANY_WRITE.test(code) && !/globalThis\.DS\s*=/.test(code)) { // installing the helpers is not a write
     const target = targetOf(ti);
-    const q = quality.check(code, quality.context(target));
+    const ctx = quality.context(target);
+    const q = quality.check(code, ctx);
     if (q && q.reason) return decide("deny", q.reason);
+    const d = design.beforeWrite(ctx.project, code, data.session_id);
+    if (d) return decide("deny", d);
   }
   return 0;
 }
