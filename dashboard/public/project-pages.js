@@ -396,7 +396,8 @@ async function drawDesign(main, p) {
       chatOnly() ? null : el("p", { class: "muted small" }, `Claude sees which screen the preview shows ("${screenName()}").`));
     const past = el("div", { class: "log" }, intro);
     chatBody.replaceChildren(past, form);
-    earlierChats(past, { project: p.name, onFirst: () => { past.scrollTop = past.scrollHeight; } });
+    followLog(past); // pictures load after the text; stay at the end until the user scrolls up
+    earlierChats(past, { project: p.name });
     ta.focus();
   }
   function mountChat(id) {
