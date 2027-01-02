@@ -4,6 +4,12 @@ Every mistake Abdul reports or a check finds gets one entry here in the session 
 
 Teammates share their lessons through `/contribute` (`CONTRIBUTING.md`); an entry lands here only after Abdul accepts it, marked `(contributed by <login>)`.
 
+## Dashboard chat stopped scrolling while Claude wrote (2027-01-02)
+- **What broke:** new text landed below the visible part and the chat stayed where it was.
+- **Cause:** for streamed text, "is the user at the end?" was measured after the text was added, so one part taller than 160 px counted as "the user scrolled up" and following stopped for good. Pictures that loaded later, tool steps and the wizard view never scrolled at all.
+- **Rule:** whether the log follows is a state that only the user's own scrolling changes; growth of any kind is watched in one place (`followLog` in `dashboard/public/chat-log.js`), never per message type.
+- **Check:** in a conversation, one long streamed part, a tall screenshot and a question card each leave the distance to the end at 0; scrolling up keeps the place.
+
 ## Greenfield screens looked generic: design skills and references were skipped (2026-12-28)
 1. **Abdul called the first five directions of a test project "AI slop".** Cause: the sessions read "Impeccable leads the design" and never loaded it, no step told Claude to find references, and directions were not allowed to differ in tokens, so all five shared one look. Rule: a rule that decides quality is enforced by a hook, not only written; references come before the first direction; directions differ in look. Check: `node --test tools/tests/design_gate.test.mjs`.
 2. **The Figma quality checks did not run on `eval -f <script>`, nor on a script written by a heredoc in the same command, nor on a Design file addressed by its `figma_file_match`.** Cause: the hooks knew only `--file`, read the old file from disk, and matched `FIGMA_FILE` to the file name only. Rule: a hook that reads a command is tested with the exact commands from real session logs. Check: same test file.

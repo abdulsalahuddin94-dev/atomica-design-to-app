@@ -856,3 +856,8 @@ button.live-badge:hover{border-color:var(--ink-3)}
 .side-next .clamp-next{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .side-next-actions{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
 .side-next-actions .link{font-size:13px}
+/* Earlier conversations of the project above the open one (chat-log.js) */
+.past,.past-list{display:flex;flex-direction:column;gap:16px;min-width:0}
+.past[hidden]{display:none}
+.past-more{align-self:center}
+.past-steps{font-size:12.5px;color:var(--ink-3)}

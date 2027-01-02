@@ -25,6 +25,7 @@ import { createRequire as requireFrom } from "node:module";
 Object.assign(process.env, requireFrom(import.meta.url)("../tools/publish_checks.cjs").userEnv());
 delete process.env.GIT_TERMINAL_PROMPT; delete process.env.GCM_INTERACTIVE; // only the publish steps run without prompts
 import { handleFigmaTools } from "./figma-tools.mjs";
+import { keepRows, earlierRows, readableEvents } from "./chat-history.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -395,7 +396,7 @@ function saveHistory(s) {
   const old = all.find(same);
   // preview = the first thing the user wrote, so conversations of the same project can be told apart in the list.
   const row = { id: s.id, claudeSessionId: s.claudeSessionId, project: s.project, title: s.title, preview: old?.preview || s.preview || "", started: old?.started || s.started, updated: Date.now() };
-  const next = [row, ...all.filter((r) => !same(r))].slice(0, 40);
+  const next = keepRows([row, ...all.filter((r) => !same(r))]);
   try { fs.mkdirSync(STATE, { recursive: true }); fs.writeFileSync(HISTORY, JSON.stringify(next, null, 2)); } catch {}
   pruneLogs(next);
 }
@@ -1341,8 +1342,20 @@ const server = http.createServer(async (req, res) => {
       const past = readJson(HISTORY, []).filter((r) => !liveIds.has(r.id) && r.claudeSessionId && !r.hidden);
       return send(res, 200, { live, past });
     }
+    // One earlier conversation of a project at a time, newest first, to read above the open one (public/chat-log.js).
+    if (req.method === "GET" && p === "/api/history") {
+      const q = (k) => url.searchParams.get(k) || undefined;
+      const rows = earlierRows(readJson(HISTORY, []), { project: q("project"), current: q("current"), currentStarted: Number(q("started")) || undefined, before: q("before") });
+      for (let i = 0; i < rows.length; i++) {
+        const file = logFile(rows[i].claudeSessionId);
+        const log = file ? readJson(file, []) : [];
+        const events = readableEvents(Array.isArray(log) ? log : [], (t) => AUTO_PROMPT.test(t));
+        if (events.length) return send(res, 200, { conversation: { claudeSessionId: rows[i].claudeSessionId, started: rows[i].started, events }, more: i < rows.length - 1 });
+      }
+      return send(res, 200, { conversation: null, more: false });
+    }
     // Hide a past conversation from the recent list (Undo shows it again). Nothing is deleted: Claude Code keeps its
-    // transcript, and the row drops out with the oldest ones after 40 conversations.
+    // transcript. Conversations on a project stay for good; the others drop out after the newest 40.
     if (req.method === "POST" && p === "/api/sessions/hide") {
       const body = await readBody(req);
       const all = readJson(HISTORY, []);

@@ -538,3 +538,4 @@ dialog.canvas-dlg::backdrop{background:rgba(8,9,12,.55)}
 .cv-node .lbl{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .cv-node .handle{position:absolute;right:-7px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--cyan);border:2px solid var(--sheet);cursor:crosshair;opacity:0;transition:opacity .15s}
 .cv-node:hover .handle,.cv-node.on .handle{opacity:1}
+.log>.ws-empty{flex:none;padding:0}
