@@ -813,8 +813,8 @@ async function loadInsights() {
     items.push({ tone: "idle", icon: icon("i-clock"), title: `${p.title} has been quiet for ${days} days`, text: p.next ? `Next: ${p.next}` : "No next step recorded.", action: "Continue", run: () => start({ prompt: PROMPTS.project(p.name), project: p.name, title: p.title }) });
   }
   const stageCounts = {};
-  for (const p of projects) { const i = stageIndex(p); if (i >= 0) stageCounts[STAGES[i]] = (stageCounts[STAGES[i]] || 0) + 1; }
-  const stageLine = STAGES.filter((s) => stageCounts[s]).map((s) => `${stageCounts[s]} at ${s}`).join(" · ");
+  for (const p of projects) { const i = stageIndex(p); if (i >= 0) { const s = stagesOf(p)[i]; stageCounts[s] = (stageCounts[s] || 0) + 1; } }
+  const stageLine = ALL_STAGES.filter((s) => stageCounts[s]).map((s) => `${stageCounts[s]} at ${s}`).join(" · ");
   if (stageLine) items.push({ tone: "info", icon: icon("i-pen"), title: "Where the jobs stand", text: stageLine });
   const c = usage?.byTool?.claude;
   if (c && (c.today.turns || c.week.turns)) {
@@ -1056,23 +1056,23 @@ function renderChat(id, mount) {
   const state = { id, busy: false, pending: new Set(), images: [], lastShots: [], shotRows: [], toolRow: null, live: null, session: null };
   current = { id, state };
 
-  const scroll = () => { log.scrollTop = log.scrollHeight; };
-  const nearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 160;
   // Jump to latest: shown while the user reads further up, with how many messages arrived meanwhile.
   const jump = $("#jump");
   let unread = 0;
   const syncJump = () => {
-    const away = !nearBottom();
+    const away = !follow.on;
     if (!away) unread = 0;
     jump.hidden = !away;
     jump.querySelector("span").textContent = unread ? `${unread} new` : "Latest";
     jump.style.bottom = `${$("#composer").offsetHeight + 12}px`;
   };
-  jump.addEventListener("click", () => { log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }); unread = 0; });
-  log.addEventListener("scroll", syncJump, { passive: true });
+  // The log follows new content by itself until the user scrolls up (chat-log.js).
+  const follow = followLog(log, () => syncJump());
+  const scroll = () => follow.pin();
+  jump.addEventListener("click", scroll);
   const add = (node) => {
-    const stick = nearBottom(); removeTyping(); log.append(node);
-    if (stick) scroll(); else if (node.classList?.contains("msg") || node.classList?.contains("qcard") || node.classList?.contains("pcard")) unread++;
+    removeTyping(); log.append(node);
+    if (!follow.on && (node.classList?.contains("msg") || node.classList?.contains("qcard") || node.classList?.contains("pcard"))) unread++;
     updateTyping(); syncJump(); wizMark(); return node;
   };
 
@@ -1105,13 +1105,13 @@ function renderChat(id, mount) {
     return "intake";
   };
   const wizKey = `wizard:${id}`;
-  let wizFocus = true;
-  try { wizFocus = localStorage.getItem(wizKey) !== "all"; } catch {}
+  let wizFocus = true, wizPicked = false;
+  try { const v = localStorage.getItem(wizKey); wizFocus = v !== "all"; wizPicked = !!v; } catch {}
   const wizBar = el("div", { class: "wizard-bar", hidden: true },
     el("div", { class: "wiz-row" },
       el("span", { class: "wiz-label" }),
       el("button", { type: "button", class: "textbtn wiz-toggle", onclick: () => {
-        wizFocus = !wizFocus;
+        wizFocus = !wizFocus; wizPicked = true;
         try { localStorage.setItem(wizKey, wizFocus ? "focus" : "all"); } catch {}
         wizMark(); scroll();
       } })),
@@ -1338,7 +1338,7 @@ function renderChat(id, mount) {
     if (line && state.busy && !state.pending.size && !state.limit && span.textContent) line.textContent = span.textContent;
   };
   const doingTimer = setInterval(paintDoing, 1000);
-  current.cleanup = () => { document.removeEventListener("visibilitychange", clearAttention); document.title = baseTitle; clearInterval(doingTimer); };
+  current.cleanup = () => { document.removeEventListener("visibilitychange", clearAttention); document.title = baseTitle; clearInterval(doingTimer); follow.stop(); };
   let typing = null;
   const removeTyping = () => { typing?.remove(); typing = null; };
   const updateTyping = () => {
@@ -1439,6 +1439,11 @@ function renderChat(id, mount) {
     switch (e.type) {
       case "hello":
         log.replaceChildren();
+        follow.pin();
+        // The project's earlier conversations stay readable above this one; with them the whole conversation shows, and
+        // the one-step wizard view only when the user picks it.
+        if (e.session.project) earlierChats(log, { project: e.session.project, current: e.session.claudeSessionId, started: e.session.started,
+          onFirst: () => { if (!wizPicked) { wizFocus = false; wizMark(); } if (follow.on) scroll(); } });
         Object.assign(wiz, { on: false, step: null, open: null, typed: null }); wizBar.hidden = true; log.classList.remove("wizard");
         Object.assign(state, { busy: false, pending: new Set(), lastShots: [], shotRows: [], toolRow: null, live: null, firstPrompt: null, session: e.session, limit: null, limitCard: null, agent: e.session.agent || "claude" });
         fillSide(e.session);
@@ -1451,13 +1456,13 @@ function renderChat(id, mount) {
         state.toolRow = null; state.live = null; state.lastShots = []; state.shotRows = [];
         stamp(e.at);
         add(el("div", { class: "msg user", dir: "auto", title: timeTitle(e.at) }, e.text, (e.images || []).map((src) => el("img", { src, alt: "Attached image" }))));
+        scroll();
         break;
       case "delta":
         state.toolRow = null;
         if (!state.live) state.live = add(el("div", { class: "msg claude" + (e.agent === "gemini" ? " gemini" : ""), dir: "auto" }));
         state.live.dataset.raw = (state.live.dataset.raw || "") + e.text;
         state.live.innerHTML = markdown(state.live.dataset.raw);
-        if (nearBottom()) scroll();
         break;
       case "text":
         Object.assign(doing, { text: "", at: e.at || Date.now() });

@@ -391,9 +391,12 @@ async function drawDesign(main, p) {
     form.addEventListener("dragover", (ev) => ev.preventDefault());
     form.addEventListener("drop", (ev) => { ev.preventDefault(); addFiles(ev.dataTransfer.files); });
     queueMicrotask(() => { if (pendingPrefill) prefill(pendingPrefill); });
-    chatBody.replaceChildren(el("div", { class: "ws-empty" },
+    const intro = el("div", { class: "ws-empty" },
       el("p", {}, el("b", {}, MODE_TEXT[st.designMode][0]), `: ${MODE_TEXT[st.designMode][1]}`),
-      chatOnly() ? null : el("p", { class: "muted small" }, `Claude sees which screen the preview shows ("${screenName()}").`)), form);
+      chatOnly() ? null : el("p", { class: "muted small" }, `Claude sees which screen the preview shows ("${screenName()}").`));
+    const past = el("div", { class: "log" }, intro);
+    chatBody.replaceChildren(past, form);
+    earlierChats(past, { project: p.name, onFirst: () => { past.scrollTop = past.scrollHeight; } });
     ta.focus();
   }
   function mountChat(id) {
